@@ -19,7 +19,20 @@ npm run lint
 npm run build
 ```
 
-Deploy the contents of `out/`. `npm run format` formats the active source files. The site does not need a server after export.
+`npm run build` creates a static export in `out/`. Vercel builds and hosts this
+Next.js project; the site does not need a separate application server.
+
+## Deploy to Vercel
+
+The production site is <https://pluto-devnation.vercel.app>. The Vercel project
+is connected to this repository with `website/` as its **Root Directory** and
+`main` as its production branch. Build with `npm run build` and use Node.js 22.
+Set `NEXT_PUBLIC_SITE_URL=https://pluto-devnation.vercel.app` in the Vercel
+production environment so canonical URLs and social metadata use the live
+domain. No bot credentials or backend environment variables belong in Vercel.
+
+The Discord bot and backend are separate from this site and are intended to be
+hosted on Azure from the repository root.
 
 ## Where to edit things
 

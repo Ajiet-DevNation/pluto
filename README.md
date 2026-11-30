@@ -57,7 +57,7 @@ A valid announcement creates a row in `meeting_events` and schedules a durable p
 - Cloudflare Workers AI for embeddings (`bge-base-en-v1.5`); Whisper code is retained only for legacy L2
 - Octokit for read-only GitHub App/PAT access
 - Miro REST v2, read-only
-- Hosting target: heavencloud plan
+- Hosting: website on Vercel; Discord bot/backend on Azure
 
 ## Project Structure
 
@@ -80,6 +80,21 @@ tests/           unit and integration tests
 scripts/         migration, test and verification scripts
 .planning/       requirements, roadmap, contracts and project state
 ```
+
+## Hosting
+
+The website and bot/backend are deployed separately:
+
+- **Website:** The Next.js site in `website/` is hosted on Vercel at
+  <https://pluto-devnation.vercel.app>. The Vercel project uses `website/` as
+  its root directory and deploys from `main`. Set
+  `NEXT_PUBLIC_SITE_URL=https://pluto-devnation.vercel.app` in the Vercel
+  production environment for canonical and social metadata.
+- **Bot/backend:** The long-running Discord bot and API are intended to run on
+  Azure from the repository root. Configure the variables from `.env.example`
+  in Azure App Settings, apply database migrations, and keep the service
+  running so the Discord connection and scheduled jobs remain active. Bot
+  credentials are not needed by the Vercel website.
 
 ## Setup
 
