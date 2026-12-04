@@ -40,7 +40,7 @@ export function createOrbitShowcase(
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
   };
-  const path = createPath(scene, track);
+  createPath(scene, track);
   const scenery = createScenery(scene, track, random);
 
   const sections = [...document.querySelectorAll<HTMLElement>("[data-orbit-stop]")];
@@ -99,13 +99,11 @@ export function createOrbitShowcase(
     textures.push(texture);
     return texture;
   }
-  const spritesAvailable =
-    process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_PLUTO_SPRITES === "true";
-  const walk = spritesAvailable ? sheet(spriteUrl("pluto-walk.png")) : null;
-  const sit = spritesAvailable ? sheet(spriteUrl("pluto-sit.png")) : null;
+  const walk = sheet(spriteUrl("pluto-walk.png"));
+  const sit = sheet(spriteUrl("pluto-sit.png"));
   const spriteMaterial = material(
     new THREE.SpriteMaterial({
-      map: walk ?? undefined,
+      map: walk,
       transparent: true,
       depthTest: false,
       fog: false,
@@ -172,7 +170,10 @@ export function createOrbitShowcase(
     const delta = Math.min((now - (lastFrame || now)) / 1000, 0.05);
     lastFrame = now;
     if (!still) elapsed += delta;
-    progress = still ? destination : progress + (destination - progress) * 0.075;
+    // Time-based easing stays consistent across displays with different refresh rates.
+    progress = still
+      ? destination
+      : progress + (destination - progress) * (1 - Math.exp(-7 * delta));
     const moving = !still && Math.abs(destination - progress) > 0.0004;
     if (moving) lastMove = now;
     const sitting = still || now - lastMove > 900;
@@ -182,7 +183,6 @@ export function createOrbitShowcase(
     const commandFocus = Math.max(0, 1 - Math.abs(progress * (sections.length - 1) - 3));
     const commandFrame = Math.min(1, commandFocus * 2);
     const sectionFocus = Math.min(1, progress * (sections.length - 1));
-    path.update(progress, Math.max(commandFocus, sectionFocus * 0.45));
     camera.position.set(
       place.x + 2.6 + (still ? 0 : mouseX * 0.35),
       place.y + sceneConfig.cameraHeight - (still ? 0 : mouseY * 0.25),

@@ -41,13 +41,14 @@ yarn-error.log*
 next-env.d.ts
 
 # Reference images and local-only drafts never belong in a commit.
-# Ignored sprites in public/ ARE copied into a local static export: do not
-# deploy that export if the sprites must remain private.
+# The approved Pluto sprite sheets are public website assets.
 /.private-assets/
 /designref/
 /app/pluton*.png
 /public/pluton*.png
 /public/pluto-*.png
+!/public/pluto-walk.png
+!/public/pluto-sit.png
 /components/architecture.tsx
 /components/capabilities.tsx
 /components/discord-example.tsx

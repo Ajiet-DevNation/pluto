@@ -35,6 +35,6 @@ Deploy the contents of `out/`. `npm run format` formats the active source files.
 
 Set `NEXT_PUBLIC_SITE_URL=https://YOUR_SITE_DOMAIN` when building for a public domain. This supplies the canonical URL for `/` and `/orbit`, and absolute URLs for the social image. Do not set it to a localhost URL in production.
 
-The original `pluto-walk.png` and `pluto-sit.png` sprites are local-only artwork excluded by `.gitignore`. The static export deliberately removes them with `postbuild`; visitors see the CSS mascot fallback instead. To publish the original pixel-art mascot, first secure permission to distribute its artwork, then update the asset policy, remove that export step and build with `NEXT_PUBLIC_PLUTO_SPRITES=true`. Do not commit those private local files by accident.
+The approved `public/pluto-walk.png` and `public/pluto-sit.png` sprite sheets are deployed with the static export, so visitors see the pixel-art mascot. The CSS mascot remains a fallback if the images cannot load or WebGL is unavailable. These sprite URLs are public and the files can be downloaded by visitors.
 
 Pluto's current v1 commands include `/digest`, `/upcoming meetings`, `/upcoming events`, `/event add`, `/event cancel`, `/help` and `/optout`. The landing page lists these commands and describes the automatic meeting reminder. Miro support requires configuration and the shared workspace has not been verified in production.
