@@ -222,6 +222,14 @@ test('rejects a write method through the guard', () => {
   );
 });
 
+test('allows PR and branch commit reads through the guard', () => {
+  const { impl } = fakeFetch(REPO);
+  const reader = createGitHubReader({ token: 't', fetchImpl: impl });
+
+  assert.equal(typeof reader.listPullRequestCommits, 'function');
+  assert.equal(typeof reader.listCommitsForRef, 'function');
+});
+
 test('throws when token and token provider are missing instead of returning empty results', () => {
   assert.throws(() => createGitHubReader({}), GitHubReadError);
   assert.throws(() => createGitHubReader({ token: '' }), GitHubReadError);
@@ -375,5 +383,16 @@ test('lists paginated contributor identities and contribution counts', async () 
     { login: 'pragathi', contributions: 8, htmlUrl: 'https://github.com/pragathi' },
   ]);
   assert.match(calls[0].url, /\/contributors\?per_page=100&page=1$/);
+  assert.equal(calls[0].method, 'GET');
+});
+
+test('reads exact GitHub language byte counts through a GET request', async () => {
+  const { impl, calls } = fakeFetch({ TypeScript: 2500, JavaScript: 900 });
+  const reader = createGitHubReader({ token: 'test-token', fetchImpl: impl });
+  assert.deepEqual(
+    await reader.listLanguages?.('Ajiet-DevNation', 'pluto'),
+    { TypeScript: 2500, JavaScript: 900 },
+  );
+  assert.match(calls[0].url, /\/languages$/);
   assert.equal(calls[0].method, 'GET');
 });

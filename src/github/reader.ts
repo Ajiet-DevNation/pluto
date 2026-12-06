@@ -68,6 +68,9 @@ export interface GitHubRepo {
   htmlUrl: string;
   description: string | null;
   defaultBranch: string | null;
+  createdAt?: string;
+  /** Last push time; used to skip unchanged file trees during sync. */
+  pushedAt?: string | null;
 }
 
 export interface GitHubIssue {
@@ -123,18 +126,49 @@ export interface GitHubContributor {
   htmlUrl: string | null;
 }
 
+export interface GitHubBranch {
+  name: string;
+  protected?: boolean;
+}
+
 export interface GitHubReader {
   listRepos(org: string): Promise<GitHubRepo[]>;
   getRepo(owner: string, repo: string): Promise<GitHubRepo>;
-  listIssues(owner: string, repo: string): Promise<GitHubIssue[]>;
+  listIssues(
+    owner: string,
+    repo: string,
+    options?: { since?: string | null },
+  ): Promise<GitHubIssue[]>;
   getIssue(owner: string, repo: string, number: number): Promise<GitHubIssue>;
-  listPullRequests(owner: string, repo: string): Promise<GitHubPullRequest[]>;
+  listPullRequests(
+    owner: string,
+    repo: string,
+    options?: { sort?: 'created' | 'updated'; direction?: 'asc' | 'desc' },
+  ): Promise<GitHubPullRequest[]>;
   getPullRequest(owner: string, repo: string, number: number): Promise<GitHubPullRequest>;
-  listCommits(owner: string, repo: string): Promise<GitHubCommit[]>;
+  listCommits(
+    owner: string,
+    repo: string,
+    options?: { since?: string | null },
+  ): Promise<GitHubCommit[]>;
+  /** Commits included in a pull request, used to explain what a PR changed. */
+  listPullRequestCommits?(
+    owner: string,
+    repo: string,
+    number: number,
+  ): Promise<GitHubCommit[]>;
+  /** Commits reachable from a branch, used to explain what a branch contains. */
+  listCommitsForRef?(
+    owner: string,
+    repo: string,
+    ref: string,
+  ): Promise<GitHubCommit[]>;
   getReadme(owner: string, repo: string): Promise<GitHubReadme | null>;
   listRepositoryFiles(owner: string, repo: string, ref: string): Promise<GitHubRepositoryFile[]>;
   getFileContent(owner: string, repo: string, sha: string): Promise<string>;
   listContributors(owner: string, repo: string): Promise<GitHubContributor[]>;
+  listBranches?(owner: string, repo: string): Promise<GitHubBranch[]>;
+  listLanguages?(owner: string, repo: string): Promise<Record<string, number>>;
 }
 
 export const GITHUB_READ_METHODS = [
@@ -145,10 +179,14 @@ export const GITHUB_READ_METHODS = [
   'listPullRequests',
   'getPullRequest',
   'listCommits',
+  'listPullRequestCommits',
+  'listCommitsForRef',
   'getReadme',
   'listRepositoryFiles',
   'getFileContent',
   'listContributors',
+  'listBranches',
+  'listLanguages',
 ] as const;
 
 export interface GitHubReaderOptions {
@@ -172,6 +210,8 @@ interface RawRepo {
   html_url: string;
   description: string | null;
   default_branch?: string | null;
+  created_at?: string;
+  pushed_at?: string | null;
 }
 
 interface RawIssue {
@@ -232,6 +272,11 @@ interface RawContributor {
   html_url?: string | null;
 }
 
+interface RawBranch {
+  name?: string | null;
+  protected?: boolean;
+}
+
 const PER_PAGE = 100;
 const MAX_PAGES = 1_000;
 
@@ -244,6 +289,8 @@ function toRepo(raw: RawRepo): GitHubRepo {
     htmlUrl: raw.html_url,
     description: raw.description,
     defaultBranch: raw.default_branch ?? null,
+    ...(raw.created_at ? { createdAt: raw.created_at } : {}),
+    ...(raw.pushed_at ? { pushedAt: raw.pushed_at } : {}),
   };
 }
 
@@ -376,8 +423,13 @@ export function createGitHubReader(options: GitHubReaderOptions): GitHubReader {
       return toRepo(await getJson<RawRepo>(repoPath(owner, repo)));
     },
 
-    async listIssues(owner: string, repo: string): Promise<GitHubIssue[]> {
-      const path = `${repoPath(owner, repo)}/issues?state=all&per_page=${PER_PAGE}`;
+    async listIssues(
+      owner: string,
+      repo: string,
+      options: { since?: string | null } = {},
+    ): Promise<GitHubIssue[]> {
+      const since = options.since ? `&since=${encodeURIComponent(options.since)}` : '';
+      const path = `${repoPath(owner, repo)}/issues?state=all&per_page=${PER_PAGE}${since}`;
       const raw = await getAllPages<RawIssue>((page) => `${path}&page=${page}`);
       return raw.map(toIssue);
     },
@@ -390,8 +442,15 @@ export function createGitHubReader(options: GitHubReaderOptions): GitHubReader {
       return toIssue(await getJson<RawIssue>(path));
     },
 
-    async listPullRequests(owner: string, repo: string): Promise<GitHubPullRequest[]> {
-      const path = `${repoPath(owner, repo)}/pulls?state=all&per_page=${PER_PAGE}`;
+    async listPullRequests(
+      owner: string,
+      repo: string,
+      options: { sort?: 'created' | 'updated'; direction?: 'asc' | 'desc' } = {},
+    ): Promise<GitHubPullRequest[]> {
+      const { sort = 'updated', direction = 'desc' } = options;
+      const sortParam = sort === 'updated' ? 'sort=updated_at' : 'sort=created_at';
+      const dirParam = direction === 'asc' ? 'asc' : 'desc';
+      const path = `${repoPath(owner, repo)}/pulls?state=all&${sortParam}&order=${dirParam}&per_page=${PER_PAGE}`;
       const raw = await getAllPages<RawPullRequest>((page) => `${path}&page=${page}`);
       return raw.map(toPullRequest);
     },
@@ -408,8 +467,36 @@ export function createGitHubReader(options: GitHubReaderOptions): GitHubReader {
       return toPullRequest(await getJson<RawPullRequest>(path));
     },
 
-    async listCommits(owner: string, repo: string): Promise<GitHubCommit[]> {
-      const path = `${repoPath(owner, repo)}/commits?per_page=${PER_PAGE}`;
+    async listCommits(
+      owner: string,
+      repo: string,
+      options: { since?: string | null } = {},
+    ): Promise<GitHubCommit[]> {
+      const since = options.since ? `&since=${encodeURIComponent(options.since)}` : '';
+      const path = `${repoPath(owner, repo)}/commits?per_page=${PER_PAGE}${since}`;
+      const raw = await getAllPages<RawCommit>((page) => `${path}&page=${page}`);
+      return raw.map(toCommit);
+    },
+
+    async listPullRequestCommits(
+      owner: string,
+      repo: string,
+      number: number,
+    ): Promise<GitHubCommit[]> {
+      if (!Number.isInteger(number) || number <= 0) {
+        throw new GitHubReadError(`Invalid pull request number: ${number}`);
+      }
+      const path = `${repoPath(owner, repo)}/pulls/${number}/commits?per_page=${PER_PAGE}`;
+      const raw = await getAllPages<RawCommit>((page) => `${path}&page=${page}`);
+      return raw.map(toCommit);
+    },
+
+    async listCommitsForRef(
+      owner: string,
+      repo: string,
+      ref: string,
+    ): Promise<GitHubCommit[]> {
+      const path = `${repoPath(owner, repo)}/commits?sha=${encodeSegment(ref, 'ref')}&per_page=${PER_PAGE}`;
       const raw = await getAllPages<RawCommit>((page) => `${path}&page=${page}`);
       return raw.map(toCommit);
     },
@@ -467,6 +554,18 @@ export function createGitHubReader(options: GitHubReaderOptions): GitHubReader {
         contributions: contributor.contributions,
         htmlUrl: contributor.html_url ?? null,
       }));
+    },
+
+    async listLanguages(owner: string, repo: string): Promise<Record<string, number>> {
+      return getJson<Record<string, number>>(`${repoPath(owner, repo)}/languages`);
+    },
+
+    async listBranches(owner: string, repo: string): Promise<GitHubBranch[]> {
+      const path = `${repoPath(owner, repo)}/branches?per_page=${PER_PAGE}`;
+      const raw = await getAllPages<RawBranch>((page) => `${path}&page=${page}`);
+      return raw
+        .filter((branch): branch is RawBranch & { name: string } => Boolean(branch.name))
+        .map((branch) => ({ name: branch.name, protected: branch.protected }));
     },
   };
 
