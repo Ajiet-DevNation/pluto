@@ -10,11 +10,14 @@ import { indexGitHubIssues } from '../db/index-github-issues';
 import { getGitHubOrg } from '../config';
 import { createGitHubTokenProvider } from '../github/app';
 import { createGitHubReader } from '../github/reader';
+import { isAskRepository } from '../github/repository-policy';
+import { pruneRepositoriesOutsideAskScope } from '../db/facts';
 import { indexGithubSearchSources, type GitHubSourceIndexResult } from './github-sources';
 import type { SourceIndexer } from './types';
 
 export interface CorpusRefreshResult {
   issuesRefreshed: number;
+  repositoriesPruned: number;
   sources: GitHubSourceIndexResult;
 }
 
@@ -31,6 +34,13 @@ export async function refreshGithubCorpus(
   options.indexer.beginEmbeddingRun?.();
   const org = options.org ?? getGitHubOrg();
   const reader = createGitHubReader({ tokenProvider: createGitHubTokenProvider() });
+  const repositories = await reader.listRepos(org);
+  const includedRepositories = repositories.filter(isAskRepository);
+  const removedRepositories = await pruneRepositoriesOutsideAskScope(
+    options.db,
+    org,
+    includedRepositories.map((repo) => repo.fullName),
+  );
 
   const issues = await indexGitHubIssues(options.connectionString, {
     reader,
@@ -38,7 +48,13 @@ export async function refreshGithubCorpus(
     org,
     searchIndexer: options.indexer,
   });
-  const sources = await indexGithubSearchSources(reader, org, options.indexer);
+  const sources = await indexGithubSearchSources(reader, org, options.indexer, {
+    db: options.db,
+  });
 
-  return { issuesRefreshed: issues.length, sources };
+  return {
+    issuesRefreshed: issues.length,
+    repositoriesPruned: removedRepositories.length,
+    sources,
+  };
 }

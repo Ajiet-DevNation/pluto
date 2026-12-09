@@ -35,6 +35,12 @@ import {
 } from './types';
 import { handleOptOutInteraction, type OptOutInteraction } from '../optout/command';
 import {
+  handleAskInteraction,
+  ASK_MESSAGES,
+  type AskInteraction,
+} from '../ask/command';
+import type { AskService } from '../search/ask';
+import {
   handleDigestInteraction,
   type DigestInteraction,
 } from '../digest/command';
@@ -55,6 +61,7 @@ import type { UpcomingRepository } from '../upcoming/repository';
 export type BotStore = DiscordIndexStore & OptOutStore;
 
 export interface ActivityServices {
+  ask?: Pick<AskService, 'ask'>;
   digest?: Pick<DigestService, 'build'>;
   upcoming?: Pick<UpcomingRepository, 'listMeetings' | 'listEvents'>;
   events?: Pick<EventRepository, 'create' | 'getById' | 'cancel'>;
@@ -74,6 +81,8 @@ export interface StartDiscordBotOptions {
 }
 
 const ACTIVITY_MESSAGES = {
+  askUnavailable:
+    'The answer index is not configured, so /ask is unavailable.',
   digestUnavailable:
     'The activity database is not configured, so /digest is unavailable.',
   upcomingUnavailable:
@@ -329,6 +338,23 @@ export async function startDiscordBot(
         guildId: policy.guildId,
       }).catch((error: unknown) => {
         defaultLogger.error('Unhandled /help interaction error', {
+          error: errorMessage(error),
+        });
+      });
+      return;
+    }
+
+    if (interaction.isChatInputCommand() && interaction.commandName === 'ask') {
+      if (!options.activity?.ask) {
+        void replyUnavailable(interaction, ACTIVITY_MESSAGES.askUnavailable);
+        return;
+      }
+      void handleAskInteraction(interaction as unknown as AskInteraction, {
+        guildId: policy.guildId,
+        askService: options.activity.ask,
+        allowedChannelId: policy.outputChannelId,
+      }).catch((error: unknown) => {
+        defaultLogger.error('Unhandled /ask interaction error', {
           error: errorMessage(error),
         });
       });

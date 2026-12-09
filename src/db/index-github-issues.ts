@@ -7,6 +7,7 @@ import { createDb, type Db } from '../db/index.js';
 import { createGitHubReader, type GitHubReader } from '../github/reader.js';
 import { getGitHubOrg } from '../config.js';
 import { issues, repositories } from '../db/schema.js';
+import { isAskRepository } from '../github/repository-policy.js';
 import type { SourceIndexer } from '../search/types.js';
 
 export interface IndexedIssue {
@@ -37,7 +38,7 @@ export async function indexGitHubIssues(
   const results: IndexedIssue[] = [];
 
   const repos = await reader.listRepos(GITHUB_ORG);
-  const publicRepos = repos.filter((r) => !r.private);
+  const publicRepos = repos.filter(isAskRepository);
 
   for (const repo of publicRepos) {
     let existingRepo = await db
@@ -62,7 +63,8 @@ export async function indexGitHubIssues(
 
     const repoRow = existingRepo[0];
 
-    const repoIssues = await reader.listIssues(repo.fullName.split('/')[0], repo.name);
+    const owner = repo.fullName.split('/')[0] ?? '';
+    const repoIssues = await reader.listIssues(owner, repo.name);
 
     for (const issue of repoIssues) {
       if (issue.pullRequest) continue;
@@ -117,6 +119,7 @@ export async function indexGitHubIssues(
         htmlUrl: issue.htmlUrl,
       });
     }
+
   }
 
   return results;

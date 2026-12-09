@@ -13,6 +13,7 @@
  */
 
 import { SlashCommandBuilder } from 'discord.js';
+import { askCommand } from '../ask/command';
 import { digestCommand } from '../digest/command';
 import { eventCommand } from '../events/command';
 import { helpCommand } from '../help/command';
@@ -24,6 +25,7 @@ export const optOutCommand = new SlashCommandBuilder()
   .setDMPermission(false);
 
 export {
+  askCommand,
   digestCommand,
   eventCommand,
   helpCommand,
@@ -35,6 +37,7 @@ export type CommandPayload = ReturnType<SlashCommandBuilder['toJSON']>;
 export function commandPayloads(): CommandPayload[] {
   return [
     optOutCommand.toJSON(),
+    askCommand.toJSON(),
     digestCommand.toJSON(),
     upcomingCommand.toJSON(),
     eventCommand.toJSON(),

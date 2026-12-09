@@ -99,6 +99,7 @@ async function start(): Promise<void> {
   const bot = await startDiscordBot({
     store: botStore,
     activity: {
+      ask: search?.askService,
       digest: digestService,
       upcoming: upcomingRepository,
       events: eventRepository,

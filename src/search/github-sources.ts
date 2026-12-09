@@ -7,6 +7,16 @@
  */
 
 import type { GitHubReader } from '../github/reader';
+import { isAskRepository } from '../github/repository-policy';
+import type { Db } from '../db/index';
+import {
+  upsertCommitRow,
+  upsertContributorRow,
+  upsertPullRequestRow,
+  upsertRepositoryRow,
+  upsertRepositoryStatsRow,
+} from '../db/facts';
+import { parseTechStack, type TechStackFile } from './tech-stack';
 import type { SourceIndexer } from './types';
 
 export interface GitHubSourceIndexResult {
@@ -16,6 +26,30 @@ export interface GitHubSourceIndexResult {
   contributors: number;
   pullRequests: number;
   commits: number;
+}
+
+export interface GitHubSourcePersistOptions {
+  db: Db;
+}
+
+const MANIFEST_BASENAMES = new Set([
+  'package.json',
+  'composer.json',
+  'requirements.txt',
+  'requirements-dev.txt',
+  'pyproject.toml',
+  'pipfile',
+  'go.mod',
+  'cargo.toml',
+  'pom.xml',
+  'build.gradle',
+  'build.gradle.kts',
+  'gemfile',
+]);
+
+function isManifestPath(path: string): boolean {
+  const basename = path.replace(/\\/g, '/').split('/').at(-1)?.toLowerCase() ?? '';
+  return MANIFEST_BASENAMES.has(basename);
 }
 
 export const MAX_INDEXABLE_GITHUB_FILE_BYTES = 128 * 1024;
@@ -33,6 +67,7 @@ const TEXT_EXTENSIONS = new Set([
 const TEXT_BASENAMES = new Set([
   'dockerfile', 'makefile', 'justfile', 'procfile', 'license', 'notice',
   'cmakelists.txt', '.gitignore', '.gitattributes', '.editorconfig',
+  'go.mod', 'gemfile', 'pipfile',
 ]);
 
 const IGNORED_DIRECTORIES = new Set([
@@ -103,13 +138,14 @@ function githubFileUrl(repositoryFullName: string, branch: string, path: string)
 export async function indexGithubSearchSources(
   reader: Pick<GitHubReader,
     'listRepos' | 'getReadme' | 'listRepositoryFiles' | 'getFileContent' |
-    'listPullRequests' | 'listCommits' | 'listContributors'>,
+    'listPullRequests' | 'listCommits' | 'listContributors' | 'listLanguages'>,
   org: string,
   indexer: Pick<SourceIndexer,
     'indexGitHubReadme' | 'indexGitHubFiles' | 'indexGitHubContributor' |
     'indexGitHubPullRequest' | 'indexGitHubCommit'>,
+  persist?: GitHubSourcePersistOptions,
 ): Promise<GitHubSourceIndexResult> {
-  const repos = (await reader.listRepos(org)).filter((repo) => !repo.private);
+  const repos = (await reader.listRepos(org)).filter(isAskRepository);
   let readmes = 0;
   let repositoryFiles = 0;
   let contributors = 0;
@@ -121,6 +157,18 @@ export async function indexGithubSearchSources(
     if (!owner || !name) {
       continue;
     }
+    const repositoryId = persist
+      ? await upsertRepositoryRow(persist.db, {
+          githubId: repo.id,
+          name: repo.name,
+          fullName: repo.fullName,
+          owner,
+          htmlUrl: repo.htmlUrl,
+          description: repo.description,
+          defaultBranch: repo.defaultBranch,
+        })
+      : null;
+    const manifestFiles: TechStackFile[] = [];
 
     const readme = await reader.getReadme(owner, name);
     if (readme) {
@@ -152,12 +200,24 @@ export async function indexGithubSearchSources(
         if (indexedFiles.length > 0) {
           await indexer.indexGitHubFiles(indexedFiles);
           repositoryFiles += indexedFiles.length;
+          for (const file of indexedFiles) {
+            if (isManifestPath(file.path)) {
+              manifestFiles.push({ path: file.path, content: file.content });
+            }
+          }
         }
       }
     }
 
     for (const contributor of await reader.listContributors(owner, name)) {
       if (!contributor.login || contributor.contributions <= 0) continue;
+      if (persist && repositoryId !== null) {
+        await upsertContributorRow(persist.db, repositoryId, {
+          login: contributor.login,
+          contributions: contributor.contributions,
+          htmlUrl: contributor.htmlUrl,
+        });
+      }
       await indexer.indexGitHubContributor({
         repositoryFullName: repo.fullName,
         login: contributor.login,
@@ -168,6 +228,20 @@ export async function indexGithubSearchSources(
     }
 
     for (const pullRequest of await reader.listPullRequests(owner, name)) {
+      if (persist && repositoryId !== null) {
+        await upsertPullRequestRow(persist.db, repositoryId, {
+          githubId: pullRequest.id,
+          number: pullRequest.number,
+          title: pullRequest.title,
+          body: pullRequest.body,
+          state: pullRequest.state,
+          authorLogin: pullRequest.author,
+          htmlUrl: pullRequest.htmlUrl,
+          createdAt: pullRequest.createdAt,
+          updatedAt: pullRequest.updatedAt,
+          mergedAt: pullRequest.mergedAt,
+        });
+      }
       await indexer.indexGitHubPullRequest({
         repositoryFullName: repo.fullName,
         number: pullRequest.number,
@@ -181,6 +255,15 @@ export async function indexGithubSearchSources(
     }
 
     for (const commit of await reader.listCommits(owner, name)) {
+      if (persist && repositoryId !== null) {
+        await upsertCommitRow(persist.db, repositoryId, {
+          sha: commit.sha,
+          message: commit.message,
+          authorName: commit.author,
+          htmlUrl: commit.htmlUrl,
+          committedAt: commit.date,
+        });
+      }
       await indexer.indexGitHubCommit({
         repositoryFullName: repo.fullName,
         sha: commit.sha,
@@ -189,6 +272,18 @@ export async function indexGithubSearchSources(
         date: commit.date,
       });
       commits += 1;
+    }
+
+    if (persist && repositoryId !== null) {
+      const languages = reader.listLanguages
+        ? await reader.listLanguages(owner, name)
+        : {};
+      await upsertRepositoryStatsRow(persist.db, repositoryId, {
+        description: repo.description,
+        defaultBranch: repo.defaultBranch,
+        techStack: parseTechStack(manifestFiles),
+        languages,
+      });
     }
   }
 

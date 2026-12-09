@@ -9,6 +9,9 @@ import {
 test('repository file policy admits relevant text/source and rejects sensitive, generated, and oversized files', () => {
   assert.equal(isIndexableGitHubFile('src/search.ts', 100), true);
   assert.equal(isIndexableGitHubFile('docs/guide.md', 100), true);
+  assert.equal(isIndexableGitHubFile('go.mod', 100), true);
+  assert.equal(isIndexableGitHubFile('Gemfile', 100), true);
+  assert.equal(isIndexableGitHubFile('Pipfile', 100), true);
   assert.equal(isIndexableGitHubFile('.env.production', 100), false);
   assert.equal(isIndexableGitHubFile('config/private.pem', 100), false);
   assert.equal(isIndexableGitHubFile('node_modules/pkg/index.js', 100), false);

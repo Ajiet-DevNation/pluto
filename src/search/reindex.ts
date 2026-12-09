@@ -15,7 +15,7 @@ export async function main(): Promise<void> {
   const runtime = createSearchRuntimeFromEnv();
   if (!runtime) {
     throw new Error(
-      'Search is not configured; set DATABASE_URL, CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_AI_TOKEN',
+      'Search is not configured; set DATABASE_URL and optionally OLLAMA_BASE_URL',
     );
   }
 
@@ -34,11 +34,12 @@ export async function main(): Promise<void> {
   });
 
   console.log(
-    `Search reindex complete: ${github.sources.repositories} public repositories, ` +
+    `Search reindex complete: ${github.sources.repositories} eligible public repositories, ` +
       `${github.issuesRefreshed} issues, ${github.sources.readmes} READMEs, ` +
       `${github.sources.repositoryFiles} repository files, ${github.sources.contributors} contributors, ` +
       `${github.sources.pullRequests} PRs, ${github.sources.commits} commits, ` +
-      `${discordRecords.length} Discord records`,
+      `${discordRecords.length} Discord records; ` +
+      `${github.repositoriesPruned} out-of-scope repositories removed`,
   );
 }
 

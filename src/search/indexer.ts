@@ -36,8 +36,10 @@ import type {
   SourceIndexer,
 } from './types';
 
-const EMBED_BATCH_SIZE = 32;
-const EMBEDDING_CACHE_MODEL = '@cf/baai/bge-base-en-v1.5:768';
+// On this CPU, a measured batch of four chunks has higher throughput than
+// larger batches and stays comfortably inside the local Ollama timeout.
+const EMBED_BATCH_SIZE = 4;
+const EMBEDDING_CACHE_MODEL = 'qwen3-embedding:0.6b:768';
 
 function estimatedEmbeddingUnits(text: string): number {
   // Estimated tokens. English text and code average roughly four characters
@@ -54,13 +56,27 @@ async function persistInBatches(
   }
 }
 
+export interface SearchIndexerOptions {
+  /**
+   * Enforce the metered embedding ledger. Cloudflare-style providers need it;
+   * local Ollama embeddings do not, and enforcing it would split a full
+   * reindex across several days for no benefit.
+   */
+  enforceBudget?: boolean;
+}
+
 export class SearchIndexer implements SourceIndexer {
   private runEmbeddingUnits = 0;
+
+  private readonly enforceBudget: boolean;
 
   constructor(
     private readonly searchStore: SearchStore,
     private readonly embeddingClient: EmbeddingClient,
-  ) {}
+    options: SearchIndexerOptions = {},
+  ) {
+    this.enforceBudget = options.enforceBudget ?? true;
+  }
 
   beginEmbeddingRun(): void {
     this.runEmbeddingUnits = 0;
@@ -173,7 +189,9 @@ export class SearchIndexer implements SourceIndexer {
     const runBudget = limits.indexingRun;
 
     for (let start = 0; start < groups.length;) {
-      const remainingRun = runBudget - this.runEmbeddingUnits;
+      const remainingRun = this.enforceBudget
+        ? runBudget - this.runEmbeddingUnits
+        : Number.POSITIVE_INFINITY;
       if (remainingRun <= 0) {
         throw new EmbeddingDeferredError(
           `Per-run embedding budget reached (${runBudget} estimated units); saved progress is reusable on the next run.`,
@@ -199,7 +217,7 @@ export class SearchIndexer implements SourceIndexer {
         start += 1;
       }
 
-      const resumeAt = this.searchStore.reserveEmbeddingBudget
+      const resumeAt = this.enforceBudget && this.searchStore.reserveEmbeddingBudget
         ? await this.searchStore.reserveEmbeddingBudget(batchUnits, dailyBudget)
         : null;
       if (resumeAt) {

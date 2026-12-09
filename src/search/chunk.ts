@@ -107,6 +107,7 @@ export function buildDiscordSearchChunk(record: DiscordIndexRecord): SearchChunk
 }
 
 function githubChunks(
+  repositoryFullName: string,
   sourceId: string,
   sourceUrl: string,
   content: string,
@@ -118,6 +119,7 @@ function githubChunks(
     sourceUrl,
     channelId: null,
     authorId: null,
+    repositoryFullName,
     content: text,
   }));
 }
@@ -127,6 +129,7 @@ export function buildGithubIssueChunks(issue: IndexGitHubIssue): SearchChunkInpu
     .join('\n\n')
     .trim();
   return githubChunks(
+    issue.repositoryFullName,
     `${issue.repositoryFullName}#${issue.issueNumber}`,
     issue.htmlUrl,
     content,
@@ -146,6 +149,7 @@ export function buildGithubPullRequestChunks(
     .join('\n\n')
     .trim();
   return githubChunks(
+    pullRequest.repositoryFullName,
     `${pullRequest.repositoryFullName}#pr-${pullRequest.number}`,
     pullRequest.htmlUrl,
     content,
@@ -155,6 +159,7 @@ export function buildGithubPullRequestChunks(
 export function buildGithubCommitChunks(commit: IndexGitHubCommit): SearchChunkInput[] {
   const date = commit.date ? `Date: ${commit.date}\n\n` : '';
   return githubChunks(
+    commit.repositoryFullName,
     `${commit.repositoryFullName}@${commit.sha}`,
     commit.htmlUrl,
     `${date}${commit.message}`,
@@ -170,6 +175,7 @@ export function buildGithubReadmeChunks(readme: IndexGitHubReadme): SearchChunkI
     readme.content,
   ].filter(Boolean).join('\n\n');
   return githubChunks(
+    readme.repositoryFullName,
     `${readme.repositoryFullName}#readme`,
     readme.htmlUrl,
     content,
@@ -183,6 +189,7 @@ export function buildGithubFileChunks(file: IndexGitHubFile): SearchChunkInput[]
     file.content,
   ].join('\n\n');
   return githubChunks(
+    file.repositoryFullName,
     `${file.repositoryFullName}#file:${createHash('sha256').update(file.path).digest('hex')}`,
     file.htmlUrl,
     content,
@@ -193,6 +200,7 @@ export function buildGithubContributorChunks(
   contributor: IndexGitHubContributor,
 ): SearchChunkInput[] {
   return githubChunks(
+    contributor.repositoryFullName,
     `${contributor.repositoryFullName}#contributor:${contributor.login}`,
     contributor.sourceUrl,
     [
