@@ -80,26 +80,6 @@ export const site = {
             command: "/ask <repo>",
             description: "Get repository facts (tech stack, counts, contributors).",
           },
-          {
-            command: '/ask "what was done in the latest commit of <repo>"',
-            description: "Explain the most recent commit and its changes.",
-          },
-          {
-            command: '/ask "explain issue #<N> in <repo>"',
-            description: "Explain a specific issue by number.",
-          },
-          {
-            command: '/ask "explain PR #<N> in <repo>"',
-            description: "Explain a specific pull request by number.",
-          },
-          {
-            command: '/ask "explain branch <name> in <repo>"',
-            description: "Explain what a branch contains.",
-          },
-          {
-            command: '/ask "show the latest PRs merged in all repos"',
-            description: "Show one latest merged PR per repository.",
-          },
         ],
       },
       {
