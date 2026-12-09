@@ -4,7 +4,7 @@ Pluto is a read-only Discord knowledge assistant for the DevNation community at 
 
 Pluto is intentionally not a general-purpose chatbot. Its output is grounded in indexed project records, and it never writes to the sources it reads.
 
-> **Current v1 scope:** indexing, Discord intake and opt-out, activity/event awareness, and the Automatic Meeting Announcer. The earlier `/ask` command is not part of active v1.
+> **Current v1 scope:** indexing, Discord intake and opt-out, activity/event awareness, the Automatic Meeting Announcer, and the grounded `/ask` command.
 
 ## Features
 
@@ -32,6 +32,16 @@ All commands are guild-scoped and registered with `guild.commands.set`.
 | `/optout` | Opt out of Pluto indexing your Discord messages. |
 
 `/event add` is available to every member. It saves the event, sends an ephemeral confirmation, and posts one public record in the configured `#events` channel. `#events` is not indexed.
+
+### `/ask` examples
+
+`/ask` answers deterministic facts directly from the index and falls back to local retrieval for prose questions. It works only in `#pluto`.
+
+- Counts and lists: `How many PRs does dn-orbit have?`, `List open issues in pluto`
+- Latest work: `What was done in the latest commit of dn-orbit?`, `What was the latest PR merged in pluto?`
+- Details: `Explain issue #79 in dn-orbit`, `Explain PR #103 in dn-orbit`, `Explain branch feat/team-shortlisting in dn-orbit`
+- Across repositories: `Show the latest PRs merged in all repos`
+- Repository facts: `What is the tech stack of pluto?`, `Who contributed to Symphoria?`
 
 ## Automatic Meeting Announcer
 
@@ -229,6 +239,6 @@ Active v1 work covers:
 - upcoming meetings and club events
 - the Automatic Meeting Announcer
 
-`/ask` is not active. The transcript upload/summary pipeline, `/meeting actions`, and the `/decisions` command are deferred or removed from active v1. Existing legacy code and tables are retained.
+`/ask` is active in `#pluto`. The transcript upload/summary pipeline, `/meeting actions`, and the `/decisions` command are deferred or removed from active v1. Existing legacy code and tables are retained.
 
 The planning documents in `.planning/` are the source of truth. Read `.planning/STATE.md` first when starting a session.

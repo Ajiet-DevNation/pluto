@@ -126,4 +126,3 @@ test('embedding client treats 429 as a deferred quota condition without retrying
   );
   assert.equal(calls.length, 1);
 });
-

@@ -108,10 +108,11 @@ test('/help is guild-only and takes no options', () => {
   assert.deepEqual(json.options ?? [], []);
 });
 
-test('commandPayloads contains the five active guild commands', () => {
+test('commandPayloads contains the six active guild commands', () => {
   const payloads = commandPayloads();
   assert.deepEqual(payloads.map((payload) => payload.name), [
     'optout',
+    'ask',
     'digest',
     'upcoming',
     'event',
@@ -135,6 +136,7 @@ test('registerGuildCommands registers through the supplied guild manager', async
   assert.equal(calls, 1);
   assert.deepEqual(received?.map((payload) => payload.name), [
     'optout',
+    'ask',
     'digest',
     'upcoming',
     'event',

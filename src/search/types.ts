@@ -2,8 +2,8 @@
  * Search/indexing shared types.
  *
  * These types keep the database, embedding provider and source indexers
- * independent. The `/ask` retrieval/answer contracts were removed from active
- * v1 on 2026-11-18.
+ * independent. `/ask` was restored on `feature/ask-command`; the retrieval
+ * contracts live here so the command, providers and store stay testable.
  */
 
 export const SEARCH_SOURCE_TYPES = ['github', 'discord', 'meeting', 'miro'] as const;
@@ -16,7 +16,10 @@ export interface SearchChunkInput {
   chunkIndex: number;
   sourceUrl: string;
   channelId?: string | null;
+  channelName?: string | null;
   authorId?: string | null;
+  authorName?: string | null;
+  repositoryFullName?: string | null;
   content: string;
   contentHash?: string;
   embedding?: readonly number[] | null;
@@ -28,6 +31,12 @@ export interface ChunkIdentity {
   sourceId: string;
   chunkIndex: number;
   contentHash: string;
+}
+
+export interface ScoredSearchChunk extends SearchChunkInput {
+  id?: string;
+  /** Calibrated relevance in 0..1. Higher is more relevant. */
+  score: number;
 }
 
 export interface SearchStore {
@@ -42,10 +51,61 @@ export interface SearchStore {
   deferEmbeddingUntil?(resumeAt: Date): Promise<void>;
   /** Remove every indexed chunk for a Discord author. Returns rows affected. */
   deleteDiscordAuthor(authorId: string): Promise<number>;
+  /** Look up chunks for source ids named explicitly by the question. */
+  findBySourceIds?(sourceIds: readonly string[]): Promise<ScoredSearchChunk[]>;
+  /** Vector nearest-neighbour search. */
+  vectorSearch?(
+    embedding: readonly number[],
+    limit: number,
+    repositoryFullName?: string,
+  ): Promise<ScoredSearchChunk[]>;
+  /** PostgreSQL full-text search. */
+  fullTextSearch?(
+    query: string,
+    limit: number,
+    repositoryFullName?: string,
+  ): Promise<ScoredSearchChunk[]>;
+  /** Contributor logins and contribution counts already indexed for a repository. */
+  listContributors?(
+    repositoryFullName: string,
+  ): Promise<Array<{ login: string; contributions: number }>>;
 }
 
 export interface EmbeddingClient {
+  /** Embed documents for indexing. Query instructions must not be added here. */
   embed(texts: readonly string[]): Promise<number[][]>;
+  /**
+   * Embed a user question. Providers that are instruction-aware (Qwen3) add
+   * their retrieval prefix here and only here.
+   */
+  embedQuery?(text: string): Promise<number[]>;
+}
+
+export interface AnswerGenerator {
+  generate(prompt: string): Promise<string>;
+}
+
+export interface RerankCandidate {
+  id: string;
+  text: string;
+}
+
+export interface RerankResult {
+  id: string;
+  score: number;
+}
+
+export interface Reranker {
+  /**
+   * Reorder candidates for a query. Returns `null` when the reranker is
+   * unavailable or exceeded its budget, so callers can fall back to RRF order.
+   */
+  rerank(
+    query: string,
+    candidates: readonly RerankCandidate[],
+    topN: number,
+    timeoutMs?: number,
+  ): Promise<RerankResult[] | null>;
 }
 
 export interface IndexGitHubIssue {
