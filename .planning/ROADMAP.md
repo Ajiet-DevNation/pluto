@@ -1,6 +1,6 @@
 # Roadmap: Pluto
 
-The **six** active v1 capabilities are covered across **six** phases. The 2026-11-18 revision removed `/ask` and ASK-01 from active v1; the retrieval engine is retained for a future re-enable. The 2026-11-17 revision removed the transcript upload milestone and the `/decisions` milestone from active v1 delivery, and replaced the transcript-based meeting phase with the Automatic Meeting Announcer (MEET-02). Automatic PR notifications (PRNT-01) were cancelled on 2026-11-15. Deferred work is listed separately and is not part of the v1 critical path. Each phase uses vertical MVP-style delivery — independently testable, end-to-end user value per phase — with **Mode: mvp** set on every phase.
+The **seven** active v1 capabilities are covered across **six** phases. `/ask` and ASK-01 were removed on 2026-11-18 and restored on 2026-12-09 with deterministic SQL/GitHub facts plus local Ollama retrieval. The 2026-11-17 revision removed the transcript upload milestone and the `/decisions` milestone from active v1 delivery, and replaced the transcript-based meeting phase with the Automatic Meeting Announcer (MEET-02). Automatic PR notifications (PRNT-01) were cancelled on 2026-11-15. Deferred work is listed separately and is not part of the v1 critical path. Each phase uses vertical MVP-style delivery — independently testable, end-to-end user value per phase — with **Mode: mvp** set on every phase.
 
 ## Phase 1: Foundation & GitHub Repository Indexing
 **Goal:** Set up the Pluto backend scaffold and index the first public Ajiet-DevNation GitHub repository (read-only).
@@ -32,7 +32,7 @@ The **six** active v1 capabilities are covered across **six** phases. The 2026-1
 **Requirements:** INDEX-02, OPTO-01
 **Status (2026-11-17):** Complete — P1 merged and live-verified (PR #9). `#decisions` was added to the allowlist on 2026-11-15 and remains indexed.
 
-## Phase 3: /ask Q&A with Citations (removed from active v1)
+## Phase 3: /ask Q&A with Citations
 **Goal:** Answer questions through `/ask` with citations to original sources.
 **Mode:** mvp
 **Depends on:** Phases 1–2
@@ -44,7 +44,7 @@ The **six** active v1 capabilities are covered across **six** phases. The 2026-1
 4. No unsupported general knowledge is used in answers
 5. Contributor questions use the read-only contributors API and never guess names
 **Requirements:** ASK-01
-**Status (2026-11-18):** ⏸ Removed from active v1. The `/ask` command, answer runtime, retrieval modules, evaluation scripts and ask-specific tests are removed because the live answer path is not working reliably. The chunk schema and embedding/indexing pipeline are retained for `/digest` and corpus storage. P2 implementation (PR #10) and the retrieval audit (PR #14) remain merged historically.
+**Status (2026-12-09):** ✅ Restored and merged. The `/ask` command, answer runtime, retrieval modules, fact store and ask-specific tests are back on `main` (PR #23, #24). Deterministic facts answer counts, lists, issue/PR/commit/branch details, contributors, tech stack and latest merged PRs; prose uses local Ollama retrieval with an evidence gate. `tsc --noEmit` is clean and 371 tests pass. P2 implementation (PR #10) and the retrieval audit (PR #14) remain merged historically.
 
 ## Phase 4: Project Activity & Event Awareness
 **Goal:** Provide on-demand project activity snapshots and simple upcoming-event awareness without AI-written summaries or a weekly scheduler.
@@ -60,7 +60,7 @@ The **six** active v1 capabilities are covered across **six** phases. The 2026-1
 6. Digest and event output is grounded in indexed records; empty periods are handled honestly.
 7. Opt-out, privacy, bot-author, and existing-command rules are preserved.
 **Requirements:** DIGE-01
-**Status (2026-11-18):** ✅ Complete — P3. `/digest`, `/upcoming meetings`, `/upcoming events`, `/event add`, `/event cancel`, and `/help` are implemented with unit and database integration coverage; 318 tests pass, build clean. Migration `0009_events` is recorded. Live Discord acceptance passed for all P3 flows, public replies, and the 12-hour display. The P3 PR (#18) is open for Khushi review/merge.
+**Status (2026-12-09):** ✅ Complete and merged — P3. `/digest`, `/upcoming meetings`, `/upcoming events`, `/event add`, `/event cancel`, and `/help` are implemented with unit and database integration coverage; 371 tests pass, build clean. Migration `0009_events` is recorded. Live Discord acceptance passed for all P3 flows, public replies, and the 12-hour display.
 
 ## Phase 5: Automatic Meeting Announcer
 **Goal:** Detect eligible meeting announcements in `#meeting-plans`, deterministically parse the date/time, persist the event, and deliver one reminder in `#pluto` one hour before the meeting. Valid future announcements are auto-scheduled; no confirmation or slash command is used.
@@ -83,12 +83,12 @@ The **six** active v1 capabilities are covered across **six** phases. The 2026-1
 **Status (2026-11-18):** Implementation, shared-file integration, migration, and test-guild end-to-end acceptance complete. A real Discord announcement was persisted and its pg-boss reminder delivered to the test server; the reminder did not repeat a mass mention. Late reminder jobs now skip delivery, and events are marked completed after reminder delivery or meeting start. TypeScript/build pass; 366 tests pass (0 fail, 0 skip). Production/deployment acceptance and contract approvals remain pending.
 
 ## Phase 6: Hardening, Quality Verification & v1 Release
-**Goal:** Verify all six active v1 capabilities, enforce the read-only boundary, and release v1.
+**Goal:** Verify all seven active v1 capabilities, enforce the read-only boundary, and release v1.
 **Mode:** mvp
 **Depends on:** Phases 1–5
 **Owner:** Khushi (K2, K3)
 **Success Criteria:**
-1. All six active v1 requirements are implemented and tested
+1. All seven active v1 requirements are implemented and tested
 2. Read-only boundary verified: no GitHub writes, no Discord history edits, no Miro writes, no private indexing, no unsupported answers
 3. Citations consistently link to original sources
 4. Meeting announcer safety verified: no mass mention, no history edits, no voice recording, no duplicate reminders
@@ -106,8 +106,7 @@ These items are retained in the repository but are **not** active v1 milestones 
 |---------------|----------------------|------|
 | Meeting transcript/audio upload and transcription | INDEX-04 | L2 code and `meeting_transcripts` remain; no new upload workflow is active |
 | Transcript-derived summaries, action items, `/meeting actions` | MEET-01 | Depends on deferred uploads; do not implement from the old PR plan |
-| `/ask` grounded Q&A | ASK-01 | Command, answer runtime, retrieval modules and ask-specific tests removed 2026-11-18; chunk schema/indexing retained for `/digest` and storage |
-| `/decisions` command | DECI-01 | `#decisions` remains indexed evidence for `/digest` and a future `/ask` |
+| `/decisions` command | DECI-01 | `#decisions` remains indexed evidence for `/digest` and `/ask` |
 
 ## Phase dependencies
 
@@ -115,9 +114,9 @@ These items are retained in the repository but are **not** active v1 milestones 
 |-------|------------|-------|
 | 1 | — | Foundation, database, jobs, GitHub/Miro clients |
 | 2 | 1 | Discord bot and allowlist intake |
-| 3 | 1, 2 | Removed from active v1; `/ask` command and answer/retrieval engine removed; chunk schema/indexing retained for `/digest` |
+| 3 | 1, 2 | ✅ Restored and merged 2026-12-09; `/ask` active in `#pluto` with deterministic facts and local Ollama retrieval |
 | 4 | 1, 2, 5 | Activity snapshot uses indexed issues/Discord storage; `/upcoming meetings` reads the `meeting_events` schema delivered by Phase 5. No digest scheduler. |
-| 5 | 1, 2 | Announcer uses database/jobs and Discord message intake; independent of transcripts, `/ask`, and activity commands |
+| 5 | 1, 2 | Announcer uses database/jobs and Discord message intake; independent of transcripts and activity commands |
 | 6 | 1–5 | Release verification |
 
 ## Coverage Summary
@@ -126,15 +125,15 @@ These items are retained in the repository but are **not** active v1 milestones 
 |---|-------|--------------|------------------|
 | 1 | Foundation & GitHub Repository Indexing | INDEX-01, INDEX-03 | 8 |
 | 2 | Discord Channel Indexing & Opt-Out | INDEX-02, OPTO-01 | 4 |
-| 3 | /ask Q&A with Citations (removed) | ASK-01 | 0 active |
+| 3 | /ask Q&A with Citations | ASK-01 | 8 active |
 | 4 | Project Activity & Event Awareness | DIGE-01 | 12 |
 | 5 | Automatic Meeting Announcer | MEET-02 | 12 |
 | 6 | Hardening, Quality Verification & v1 Release | All active v1 | 6 |
 
 **Total:** 6 phases | **6 active v1 requirements** | All active v1 requirements covered ✓
 
-**Deferred:** INDEX-04, MEET-01. **Removed from active v1:** ASK-01, DECI-01. **Cancelled:** PRNT-01.
+**Deferred:** INDEX-04, MEET-01. **Removed from active v1:** DECI-01. **Cancelled:** PRNT-01.
 
 ---
 
-*Last updated: 2026-11-18 — P3 activity and event-awareness is complete (`/digest`, `/upcoming`, `/event add`, `/event cancel`, `/help`); 318 tests pass, build clean, migration `0009_events` recorded, and live acceptance passed. The P3 PR (#18) is open for Khushi review/merge. ASK-01 and its `/ask` command/engine are removed from active v1 on 2026-11-18; the chunk schema/indexing pipeline is retained. L3 implementation, shared integration, and real test-guild acceptance are recorded; production/deployment acceptance and contract approval remain pending. Active v1 is six requirements across six phases.*
+*Last updated: 2026-12-09 — ASK-01 and `/ask` are restored and merged to `main` (PR #23, #24). `/ask` is active only in `#pluto`; deterministic facts answer counts, lists, issues, PRs, commits, branches, contributors and tech stack from SQL/GitHub, and prose questions use local Ollama retrieval. `tsc --noEmit` is clean and all 371 tests pass. Active v1 is seven requirements across six phases. L3 implementation, shared integration, and real test-guild acceptance are recorded; production/deployment acceptance and contract approval remain pending.*
