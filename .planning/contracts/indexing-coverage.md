@@ -1,6 +1,6 @@
 # GitHub indexing coverage
 
-> ASK-01 and the `/ask` command/engine were removed from active v1 on 2026-11-18.
+> ASK-01 and the `/ask` command/engine were removed from active v1 on 2026-11-18 and restored on 2026-12-09. `/ask` is active in `#pluto`; the five-channel allowlist and 2024+ repository scope below still apply.
 > Indexing coverage remains relevant to `/digest` and corpus storage.
 
 **Owner:** Khushi approves; P2 owner implements.

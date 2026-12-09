@@ -170,9 +170,9 @@ test('counts are rendered from SQL facts, not generation', async () => {
   ]);
 
   assert.ok(result?.ok);
-  assert.match(result.answer, /12 issues \(3 open\)/);
-  assert.match(result.answer, /8 PRs \(2 open, 6 merged\)/);
-  assert.match(result.answer, /120 commits/);
+  assert.match(result.answer, /\*\*12\*\* issues \(3 open\)/);
+  assert.match(result.answer, /\*\*8\*\* PRs \(2 open, 6 merged\)/);
+  assert.match(result.answer, /\*\*120\*\* commits/);
   assert.ok(result.answer.split(/(?<=[.!?])\s+/).length <= 3);
   assert.equal(result.chunks.length, 0);
   assert.equal(result.sources[0]?.url, FACTS.htmlUrl);
@@ -184,9 +184,9 @@ test('tech stack comes from declared manifests and languages', async () => {
 
   assert.ok(result?.ok);
   // Vertical list format: Technology — Category per entry
-  assert.match(result.answer, /TypeScript — Language/);
-  assert.match(result.answer, /discord\.js — Tool/);
-  assert.match(result.answer, /Drizzle ORM — Database/);
+  assert.match(result.answer, /• TypeScript — \*Language\*/);
+  assert.match(result.answer, /• discord\.js — \*Tool\*/);
+  assert.match(result.answer, /• Drizzle ORM — \*Database\*/);
   assert.ok(result.answer.split(/\s+/).length <= 60);
   assert.match(result.answer, /\n/);
 });
@@ -199,8 +199,8 @@ test('latest merged PR is selected by merge time, not creation time', async () =
   );
 
   assert.ok(result?.ok);
-  assert.match(result.answer, /#9 "Merge the retrieval engine"/);
-  assert.match(result.answer, /by likhith992/);
+  assert.match(result.answer, /Merge the retrieval engine/);
+  assert.match(result.answer, /likhith992/);
   assert.match(result.answer, /2026-12-02 10:30 UTC/);
 });
 
@@ -213,7 +213,7 @@ test('latest commit explains the commit body', async () => {
 
   assert.ok(result?.ok);
   assert.match(result.answer, /feat: add ask/);
-  assert.match(result.answer, /Changes: Add a retrieval-backed/);
+  assert.match(result.answer, /Add a retrieval-backed/);
 });
 
 test('issue detail explains the indexed issue body', async () => {
@@ -221,7 +221,7 @@ test('issue detail explains the indexed issue body', async () => {
   const result = await facts.answer('Explain issue #7 in pluto', [FACTS.fullName]);
 
   assert.ok(result?.ok);
-  assert.match(result.answer, /Issue #7 in Ajiet-DevNation\/pluto/);
+  assert.match(result.answer, /\*\*Issue `#7`\*\* in \*Ajiet-DevNation\/pluto\*/);
   assert.match(result.answer, /Issues should be indexed/);
 });
 
@@ -230,9 +230,9 @@ test('pull request detail explains the PR body and merge state', async () => {
   const result = await facts.answer('Explain PR #8 in pluto', [FACTS.fullName]);
 
   assert.ok(result?.ok);
-  assert.match(result.answer, /PR #8 in Ajiet-DevNation\/pluto/);
+  assert.match(result.answer, /\*\*PR `#8`\*\* in \*Ajiet-DevNation\/pluto\*/);
   assert.match(result.answer, /Adds the \/ask command/);
-  assert.match(result.answer, /\[merged\]/);
+  assert.match(result.answer, /\*merged\*/);
 });
 
 test('branch detail explains its recent commits', async () => {
@@ -259,7 +259,7 @@ test('branch detail explains its recent commits', async () => {
   );
 
   assert.ok(result?.ok);
-  assert.match(result.answer, /Branch feature\/login in Ajiet-DevNation\/pluto/);
+  assert.match(result.answer, /\*\*Branch `feature\/login`\*\* in \*Ajiet-DevNation\/pluto\*/);
   assert.match(result.answer, /feat: add login/);
 });
 
@@ -268,8 +268,8 @@ test('latest merged PRs are listed across repositories', async () => {
   const result = await facts.answer('Show the latest PRs merged in all repos', []);
 
   assert.ok(result?.ok);
-  assert.match(result.answer, /dn-orbit #103/);
-  assert.match(result.answer, /pluto #9/);
+  assert.match(result.answer, /\*\*Ajiet-DevNation\/dn-orbit\*\* `#103`/);
+  assert.match(result.answer, /\*\*Ajiet-DevNation\/pluto\*\* `#9`/);
   assert.match(result.answer, /\n/);
 });
 
@@ -278,7 +278,7 @@ test('issue lists are concise and include the indexed issue', async () => {
   const result = await facts.answer('List open issues in pluto', [FACTS.fullName]);
 
   assert.ok(result?.ok);
-  assert.match(result.answer, /#7 Index GitHub issues \[open\]/);
+  assert.match(result.answer, /`#7` Index GitHub issues — \*open\*/);
   assert.match(result.answer, /3 open of 12 total/);
   assert.doesNotMatch(result.answer, /https?:\/\//);
 });
@@ -287,7 +287,7 @@ test('contributors are rendered concisely from indexed GitHub facts', async () =
   const facts = new DeterministicFacts({ store: fakeStore() });
   const result = await facts.answer('Who contributed to pluto?', [FACTS.fullName]);
   assert.ok(result?.ok);
-  assert.match(result.answer, /likhith992 \(10\)/);
+  assert.match(result.answer, /• likhith992 — 10 contributions/);
   assert.match(result.answer, /5 contributors total/);
   assert.doesNotMatch(result.answer, /https?:\/\//);
 });
