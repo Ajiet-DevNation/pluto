@@ -98,5 +98,40 @@ export const site = {
   about: {
     title: "Made at DevNation",
     description: "Pluto is an open-source project built by students at AJIET for the club.",
+;
+    {
+      group: "Ask",
+      commands: [
+        {
+          command: "/ask",
+          description: "Ask grounded questions about indexed DevNation repositories.",
+          options: "works only in #pluto channel",
+        },
+        {
+          command: "/ask <repo>",
+          description: "Get repository facts (tech stack, counts, contributors).",
+        },
+        {
+          command: "/ask "what was done in the latest commit of <repo>"",
+          description: "Explain the most recent commit and its changes.",
+        },
+        {
+          command: "/ask "explain issue #<N> in <repo>"",
+          description: "Explain a specific issue by number.",
+        },
+        {
+          command: "/ask "explain PR #<N> in <repo>"",
+          description: "Explain a specific pull request by number.",
+        },
+        {
+          command: "/ask "explain branch <name> in <repo>"",
+          description: "Explain what a branch contains.",
+        },
+        {
+          command: "/ask "show the latest PRs merged in all repos"",
+          description: "Show one latest merged PR per repository.",
+        },
+      ],
+    },
   },
 } as const;
