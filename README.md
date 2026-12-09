@@ -64,7 +64,8 @@ A valid announcement creates a row in `meeting_events` and schedules a durable p
 - Neon PostgreSQL with `pgvector` and `tsvector`
 - Drizzle ORM
 - pg-boss for durable jobs
-- Cloudflare Workers AI for embeddings (`bge-base-en-v1.5`); Whisper code is retained only for legacy L2
+- Local Ollama `qwen3-embedding:0.6b` for `/ask` embeddings (768 dimensions); Cloudflare Workers AI `bge-base-en-v1.5` remains for legacy indexing paths
+- Local Ollama `qwen3:4b` for grounded answers; local `infinity_emb` with `Qwen/Qwen3-Reranker-0.6b` reranks candidates (RRF fallback when unavailable)
 - Octokit for read-only GitHub App/PAT access
 - Miro REST v2, read-only
 - Hosting: website on Vercel; Discord bot/backend on Azure

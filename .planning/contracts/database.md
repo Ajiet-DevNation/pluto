@@ -1,7 +1,7 @@
 # Database schema contract
 
 Owner: Likhith proposes; Khushi approves.
-Status: Draft — pending Khushi approval (revised 2026-11-18 to add manual `events`, define the on-demand activity/event-awareness scope, and record that `/ask` and its answer/retrieval engine were removed while the chunk schema remains for indexing; revised 2026-11-17 to add `meeting_events` and mark transcript storage legacy/deferred).
+Status: Draft — pending Khushi approval (revised 2026-11-18 to add manual `events`, define the on-demand activity/event-awareness scope, and record that `/ask` and its answer/retrieval engine were removed while the chunk schema remains for indexing (superseded 2026-12-09: `/ask` and its fact/retrieval tables are active again); revised 2026-11-17 to add `meeting_events` and mark transcript storage legacy/deferred).
 Consumers: L1 (storage + indexing), L2 (legacy meeting transcripts, deferred), L3 (Automatic Meeting Announcer: `meeting_events`), P3 (activity snapshot and manual `events`/`/upcoming`), and the indexing pipeline.
 
 ## Purpose
@@ -262,7 +262,9 @@ Source: `contracts/search.md` §Chunk format, §Full-text search
 
 ### Historical IVFFlat index operations (retrieval removed 2026-11-18)
 
-> `/ask` retrieval was removed from active v1. This section is retained as
+> Updated 2026-12-09: `/ask` retrieval is active again in `#pluto`. This section documents the retrieval schema and remains current.
+>
+> Historical note: `/ask` retrieval had been removed from active v1. This section is retained as
 > operational history; the chunk/indexing pipeline remains.
 
 Live index metadata:
@@ -293,7 +295,7 @@ No index rebuild, replacement, or migration was performed. If one is needed:
    reasonable; for a much larger corpus follow pgvector guidance (rows/1000 up
    to 1M, `sqrt(rows)` above).
 4. If retrieval is ever reintroduced, validate recall against an exact scan; the
-   old `eval:retrieval` script was removed with `/ask`.
+   old `eval:retrieval` script was removed with the first `/ask` engine; the restored runtime is covered by live `/ask` checks and unit tests.
 5. Re-tune `IVFFLAT_PROBES` only if retrieval is reintroduced and the list count
    grows.
 

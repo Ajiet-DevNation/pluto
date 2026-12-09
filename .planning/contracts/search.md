@@ -1,9 +1,40 @@
 # Search contract
 
 Owner: Khushi owns. Approved 2026-11-13; consumer list revised 2026-11-17.
-Consumers: L1 (storage + indexing), L2 (legacy transcript indexing, deferred), P3 (on-demand `/digest` activity snapshot), L3 (meeting-announcer date/time parsing does **not** use retrieval; it only stores events). ASK-01, the `/ask` command, answer runtime and retrieval modules were removed from active v1 on 2026-11-18. This contract is retained for the indexing/chunk pipeline; its retrieval, citation and answer-generation sections are historical.
+Consumers: L1 (storage + indexing), L2 (legacy transcript indexing, deferred), P3 (on-demand `/digest` activity snapshot), L3 (meeting-announcer date/time parsing does **not** use retrieval; it only stores events). The `/ask` removal on 2026-11-18 describes the old v1 baseline; `/ask` is active again in v1.
 
-## Removed scope note (2026-11-18)
+## Active `/ask` override (2026-12-09)
+
+`/ask` and its retrieval runtime are restored and merged to `main`. This section
+overrides the historical provider and removal notes below:
+
+- Embeddings: local Ollama `qwen3-embedding:0.6b`, requested and validated at
+  **768 dimensions**; queries use the Qwen3 retrieval instruction prefix.
+- Generation: local Ollama `qwen3:4b`; thinking is disabled for latency. No
+  hosted inference API or paid model is used by `/ask`.
+- Reranking: local `infinity_emb` with `Qwen/Qwen3-Reranker-0.6B`; failure or
+  timeout falls back to RRF ordering.
+- Counts, contributors, issue/PR/commit lists and declared tech stack are
+  deterministic PostgreSQL/GitHub facts, never language-model output. Detail
+  questions (`Explain issue #N`, `Explain PR #N`, `What was done in the latest
+  commit`, `Explain branch <name>`) are answered from indexed bodies and live
+  read-only GitHub commit lists; `Show the latest PRs merged in all repos`
+  returns one latest merged PR per repository.
+- The `/ask` GitHub corpus includes public repositories created on or after
+  2024-01-01; older repositories are excluded and their indexed rows are pruned.
+  `Ajiet-DevNation/Aakar2025`, `Ajiet-DevNation/your-github-id`,
+  `Ajiet-DevNation/cert-gen` and `Ajiet-DevNation/EZOrder` are also explicitly
+  excluded at the user's request, as are low-value event/workshop repos:
+  `Ajiet-DevNation/Yoojak`, `Ajiet-DevNation/Aakar-2022`,
+  `Ajiet-DevNation/Aakar-2023`, `Ajiet-DevNation/Docker-Workshop` and
+  `Ajiet-DevNation/enigma-bootstrap-starter`. `Ajiet-DevNation/Akira` is
+  temporarily skipped and can be re-enabled by removing it from the exclusion set.
+- GitHub sources are hybrid-retrieved (HNSW vector + PostgreSQL full text),
+  fused with RRF, then optionally reranked. The evidence gate and source links
+  remain mandatory. `/ask` is available only in `#pluto`; Discord evidence is
+  limited to the configured five-channel allowlist.
+
+## Historical removed-scope note (2026-11-18)
 
 - `/ask`, `src/search/ask.ts`, retrieval modules, prompt/contributor/evaluation code,
   answer generation, evidence gating and their tests/scripts are removed.
@@ -29,7 +60,7 @@ Define how indexed content becomes searchable, so every consumer embeds, chunks,
 stores and retrieves the same way. If a consumer needs a behaviour that is not
 here, it is added here first — not invented at the call site.
 
-## AI provider
+## Historical AI provider (v1 baseline)
 
 Cloudflare Workers AI. All three models verified live on 2026-11-13.
 
@@ -41,7 +72,7 @@ Cloudflare Workers AI. All three models verified live on 2026-11-13.
 
 Credentials: `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_TOKEN` (`.env`).
 
-## Embeddings
+## Historical embeddings and metered budgets
 
 - **Model:** `@cf/baai/bge-base-en-v1.5`
 - **Dimension:** **768** — confirmed against the live endpoint, not assumed

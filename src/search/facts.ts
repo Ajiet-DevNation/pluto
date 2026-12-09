@@ -250,9 +250,10 @@ function sourceFor(facts: RepositoryFacts): AskSource {
 
 function describeCounts(facts: RepositoryFacts): string {
   const { counts, fullName } = facts;
-  return `${fullName}: ${counts.issues} issues (${counts.openIssues} open), ` +
-    `${counts.pullRequests} PRs (${counts.openPullRequests} open, ${counts.mergedPullRequests} merged), ` +
-    `${counts.commits} commits, and ${counts.contributors} contributors.`;
+  return `**${fullName}** — **${counts.commits}** commits · ` +
+    `**${counts.pullRequests}** PRs (${counts.openPullRequests} open, ${counts.mergedPullRequests} merged) · ` +
+    `**${counts.issues}** issues (${counts.openIssues} open) · ` +
+    `**${counts.contributors}** contributors.`;
 }
 
 function parseTechStackFromReadme(text: string): string[] {
@@ -466,7 +467,7 @@ function describeTechStack(facts: RepositoryFacts, readme?: string | null): stri
 
   const body = entries.slice(0, 8).map(formatTechEntry).join('\n');
   const origin = readmeStack.length > 0 ? ' (from README)' : '';
-  return `Tech stack for ${facts.fullName}${origin}:\n${body}`;
+  return `**Tech stack for ${facts.fullName}**${origin}\n${body}`;
 }
 
 /** Assign a simple category based on tech keyword. */
@@ -484,7 +485,7 @@ function getTechCategory(tech: string): string {
 /** Format a tech stack entry: technology and its category. */
 function formatTechEntry(tech: string): string {
   const category = getTechCategory(tech);
-  return `${tech} — ${category}`;
+  return `• ${tech} — *${category}*`;
 }
 
 function describeIssues(
@@ -492,13 +493,13 @@ function describeIssues(
   items: readonly FactListItem[],
 ): string {
   const lines = items.slice(0, 3).map((item) => {
-    const number = item.number ? `#${item.number} ` : '';
-    const state = item.state ? `[${item.state}] ` : '';
-    return `${number}${truncate(item.title, 55)} ${state}`.trim();
+    const number = item.number ? `\`#${item.number}\` ` : '';
+    const state = item.state ? ` — *${item.state}*` : '';
+    return `• ${number}${truncate(item.title, 55)}${state}`;
   });
-  const entries = lines.length > 0 ? lines.join('; ') : 'no indexed issues found';
-  return `Recent issues in ${facts.fullName}: ${entries}. ` +
-    `${facts.counts.openIssues} open of ${facts.counts.issues} total.`;
+  const entries = lines.length > 0 ? lines.join('\n') : '• no indexed issues found';
+  return `**Recent issues in ${facts.fullName}**\n${entries}\n` +
+    `*${facts.counts.openIssues} open of ${facts.counts.issues} total.*`;
 }
 
 function describePullRequests(
@@ -506,14 +507,13 @@ function describePullRequests(
   items: readonly FactListItem[],
 ): string {
   const lines = items.slice(0, 3).map((item) => {
-    const number = item.number ? `#${item.number} ` : '';
-    const state = item.state ? `[${item.state}] ` : '';
-    const title = truncate(item.title, 55);
-    return `${number}${title} ${state}`.trim();
+    const number = item.number ? `\`#${item.number}\` ` : '';
+    const state = item.state ? ` — *${item.state}*` : '';
+    return `• ${number}${truncate(item.title, 55)}${state}`;
   });
-  const entries = lines.length > 0 ? lines.join('; ') : 'no indexed pull requests found';
-  return `Recent pull requests in ${facts.fullName}: ${entries}. ` +
-    `${facts.counts.openPullRequests} open of ${facts.counts.pullRequests} total.`;
+  const entries = lines.length > 0 ? lines.join('\n') : '• no indexed pull requests found';
+  return `**Recent pull requests in ${facts.fullName}**\n${entries}\n` +
+    `*${facts.counts.openPullRequests} open of ${facts.counts.pullRequests} total.*`;
 }
 
 function describeLatestMergedPullRequest(
@@ -524,11 +524,11 @@ function describeLatestMergedPullRequest(
   if (!item) {
     return `No merged pull requests are indexed for ${facts.fullName} yet.`;
   }
-  const number = item.number ? `#${item.number} ` : '';
-  const author = item.author ? ` by ${item.author}` : '';
-  const merged = item.mergedAt ? ` on ${formatDate(item.mergedAt)}` : '';
-  return `Latest merged PR in ${facts.fullName}: ${number}"${truncate(item.title, 60)}"` +
-    `${author}${merged}.`;
+  const number = item.number ? `\`#${item.number}\` ` : '';
+  const author = item.author ? ` — *${item.author}*` : '';
+  const merged = item.mergedAt ? ` · ${formatDate(item.mergedAt)}` : '';
+  return `**Latest merged PR in ${facts.fullName}**\n` +
+    `• ${number}"${truncate(item.title, 60)}"${author}${merged}`;
 }
 
 function describeCommits(
@@ -536,24 +536,23 @@ function describeCommits(
   items: readonly FactListItem[],
 ): string {
   const lines = items.slice(0, 3).map((item) => {
-    const sha = item.sha ? `${shortSha(item.sha)} ` : '';
-    return `${sha}${truncate(item.title, 55)}`;
+    const sha = item.sha ? `\`${shortSha(item.sha)}\` ` : '';
+    return `• ${sha}${truncate(item.title, 55)}`;
   });
-  const entries = lines.length > 0 ? lines.join('; ') : 'no indexed commits found';
-  return `Recent commits in ${facts.fullName}: ${entries}. ${facts.counts.commits} total.`;
+  const entries = lines.length > 0 ? lines.join('\n') : '• no indexed commits found';
+  return `**Recent commits in ${facts.fullName}**\n${entries}\n*${facts.counts.commits} commits total.*`;
 }
 
 function describeContributors(
   facts: RepositoryFacts,
   contributors: readonly ContributorFact[],
 ): string {
-  const names = contributors
+  const lines = contributors
     .slice(0, 3)
-    .map((contributor) => `${contributor.login} (${contributor.contributions})`)
-    .join(', ');
-  const summary = names || 'none indexed yet';
-  return `Top contributors to ${facts.fullName}: ${summary}. ` +
-    `${facts.counts.contributors} contributors total.`;
+    .map((contributor) => `• ${contributor.login} — ${contributor.contributions} contributions`);
+  const summary = lines.length > 0 ? lines.join('\n') : '• none indexed yet';
+  return `**Top contributors to ${facts.fullName}**\n${summary}\n` +
+    `*${facts.counts.contributors} contributors total.*`;
 }
 
 function formatDate(value: string | null | undefined): string {
@@ -606,7 +605,7 @@ function describeDescription(facts: RepositoryFacts, readme: string | null): str
   if (!body) {
     return `No README description is indexed for ${facts.fullName} yet.`;
   }
-  return `${facts.fullName}: ${body}`;
+  return `**${facts.fullName}** — ${body}`;
 }
 
 function describeLatestCommit(
@@ -615,10 +614,11 @@ function describeLatestCommit(
 ): string {
   const item = items[0];
   if (!item) return `No commits are indexed for ${facts.fullName} yet.`;
-  const head = `${facts.fullName} latest commit: ${shortSha(item.sha)} ` +
-    `"${truncate(item.title, 70)}" by ${item.author ?? 'unknown author'} on ${formatDate(item.date)}.`;
+  const head = `**${facts.fullName}** latest commit \`${shortSha(item.sha)}\` ` +
+    `"${truncate(item.title, 70)}"`;
+  const meta = `by *${item.author ?? 'unknown author'}* on ${formatDate(item.date)}`;
   const body = commitBodySummary(item.message, item.title);
-  return body ? `${head} Changes: ${body}` : head;
+  return body ? `${head}\n${meta}\n**Changes:** ${body}` : `${head}\n${meta}`;
 }
 
 function describeIssueDetail(
@@ -629,11 +629,12 @@ function describeIssueDetail(
     return `No indexed issue was found in ${facts.fullName}.`;
   }
   const number = item.number ? `#${item.number}` : 'an issue';
-  const state = item.state ? ` [${item.state}]` : '';
-  const date = item.date ? ` on ${formatDate(item.date)}` : '';
-  const head = `Issue ${number} in ${facts.fullName}: "${truncate(item.title, 70)}"${state}${date}.`;
+  const state = item.state ? ` — *${item.state}*` : '';
+  const date = item.date ? ` · ${formatDate(item.date)}` : '';
+  const head = `**Issue \`${number}\`** in *${facts.fullName}*\n` +
+    `"${truncate(item.title, 70)}"${state}${date}`;
   const body = summarizeBody(item.body, 24);
-  return body ? `${head} ${body}` : head;
+  return body ? `${head}\n${body}` : head;
 }
 
 function describePullRequestDetail(
@@ -646,22 +647,22 @@ function describePullRequestDetail(
   }
   const number = item.number ? `#${item.number}` : 'a pull request';
   const state = item.mergedAt ? 'merged' : item.state ?? 'unknown';
-  const author = item.author ? ` by ${item.author}` : '';
+  const author = item.author ? ` · by *${item.author}*` : '';
   const date = item.mergedAt
-    ? ` on ${formatDate(item.mergedAt)}`
+    ? ` · ${formatDate(item.mergedAt)}`
     : item.date
-      ? ` on ${formatDate(item.date)}`
+      ? ` · ${formatDate(item.date)}`
       : '';
-  const head = `PR ${number} in ${facts.fullName}: "${truncate(item.title, 70)}" ` +
-    `[${state}]${author}${date}.`;
+  const head = `**PR \`${number}\`** in *${facts.fullName}*\n` +
+    `"${truncate(item.title, 70)}" — *${state}*${author}${date}`;
   const body = summarizeBody(item.body, 24);
-  if (body) return `${head} ${body}`;
+  if (body) return `${head}\n${body}`;
   if (commits.length > 0) {
     const subjects = commits
       .slice(0, 3)
-      .map((commit) => truncate(commit.title, 40))
-      .join('; ');
-    return `${head} It contains: ${subjects}.`;
+      .map((commit) => `• \`${shortSha(commit.sha)}\` ${truncate(commit.title, 40)}`)
+      .join('\n');
+    return `${head}\n${subjects}`;
   }
   return head;
 }
@@ -676,9 +677,10 @@ function describeBranchDetail(
   }
   const subjects = commits
     .slice(0, 3)
-    .map((commit) => `${shortSha(commit.sha)} ${truncate(commit.title, 40)}`)
-    .join('; ');
-  return `Branch ${branch} in ${facts.fullName} (${commits.length} recent commits): ${subjects}.`;
+    .map((commit) => `• \`${shortSha(commit.sha)}\` ${truncate(commit.title, 40)}`)
+    .join('\n');
+  return `**Branch \`${branch}\`** in *${facts.fullName}* — ` +
+    `${commits.length} recent commits\n${subjects}`;
 }
 
 function describeLatestMergedPullRequests(
@@ -689,12 +691,12 @@ function describeLatestMergedPullRequests(
   }
   const lines = items.slice(0, 8).map((item) => {
     const repository = item.repositoryFullName ?? 'unknown repository';
-    const number = item.number ? `#${item.number}` : '';
+    const number = item.number ? `\`#${item.number}\`` : '';
     const title = truncate(item.title, 55);
-    const merged = item.mergedAt ? ` (${formatDate(item.mergedAt).slice(0, 10)})` : '';
-    return `• ${repository} ${number} "${title}"${merged}`;
+    const merged = item.mergedAt ? ` — *${formatDate(item.mergedAt).slice(0, 10)}*` : '';
+    return `• **${repository}** ${number} "${title}"${merged}`;
   });
-  return `Latest merged PR per repository:\n${lines.join('\n')}`;
+  return `**Latest merged PR per repository**\n${lines.join('\n')}`;
 }
 
 function describeRecentChanges(
@@ -707,9 +709,9 @@ function describeRecentChanges(
   }
   const entries = items
     .slice(0, 3)
-    .map((item) => `${shortSha(item.sha)} ${truncate(item.title, 45)}`)
-    .join('; ');
-  return `Changes in ${facts.fullName} in the ${label}: ${entries}.`;
+    .map((item) => `• \`${shortSha(item.sha)}\` ${truncate(item.title, 45)}`)
+    .join('\n');
+  return `**Changes in ${facts.fullName}** (${label})\n${entries}`;
 }
 
 function describeBranches(
@@ -721,11 +723,11 @@ function describeBranches(
     return `No branches were returned for ${facts.fullName}.`;
   }
   if (kind === 'branch-count') {
-    return `${facts.fullName} has ${branches.length} branches.`;
+    return `**${facts.fullName}** has **${branches.length}** branches.`;
   }
-  const shown = branches.slice(0, 5).join(', ');
-  const remainder = branches.length > 5 ? `, and ${branches.length - 5} more` : '';
-  return `Branches in ${facts.fullName}: ${shown}${remainder}.`;
+  const shown = branches.slice(0, 5).map((branch) => `• ${branch}`).join('\n');
+  const remainder = branches.length > 5 ? `\n*…and ${branches.length - 5} more.*` : '';
+  return `**Branches in ${facts.fullName}**\n${shown}${remainder}`;
 }
 
 function parseRecentWindow(question: string): { hours: number; label: string } {
@@ -1019,12 +1021,26 @@ export class DeterministicFacts {
       sources.push(sourceFor(entry));
     }
 
-    // Keep the vertical tech-stack list readable; every other fact answer is
-    // a short prose sentence that must stay within the 3-sentence/60-word cap.
-    const answer =
-      kind === 'tech-stack'
-        ? sections.join('\n')
-        : limitAnswerLength(sections.join(' '), 3, 60);
+    // Structured answers keep their one-entry-per-line lists, while prose
+    // answers stay within the 3-sentence/60-word cap.
+    const structured: ReadonlySet<FactKind> = new Set<FactKind>([
+      'tech-stack',
+      'issue-list',
+      'pull-request-list',
+      'commit-list',
+      'contributor-list',
+      'latest-merged-prs',
+      'latest-merged-pr',
+      'latest-commit',
+      'issue-detail',
+      'pull-request-detail',
+      'branch-detail',
+      'branch-list',
+      'recent-changes',
+    ]);
+    const answer = structured.has(kind)
+      ? sections.join('\n\n')
+      : limitAnswerLength(sections.join(' '), 3, 60);
 
     return {
       ok: true,
