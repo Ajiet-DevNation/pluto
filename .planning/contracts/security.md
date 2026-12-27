@@ -2,7 +2,7 @@
 
 **Contract:** #9 — Security
 **Owner:** Khushi
-**Status:** Active (approved for K2)
+**Status:** Active (approved for K2); updated 2026-12-27 with Miro live verification for the single approved board `uXjVEBI9cmg=`
 **Applies to:** all PRs (K, P, L)
 **Source:** `.planning/PR-PLAN.md` contract #9
 
@@ -16,8 +16,9 @@
 - Forbidden: creating, updating or deleting issues, PRs, comments, reviews, refs, files, releases, webhooks, or repository settings.
 
 ### Miro
-- Only read operations: boards, items, texts, comments, diagrams.
+- Only read operations: GET requests for the single configured approved board (board items, frames, typed text, connectors).
 - Forbidden: creating, updating or deleting boards, items, or comments.
+- Only the configured board `uXjVEBI9cmg=` (`https://miro.com/app/board/uXjVEBI9cmg=/?share_link_id=829488504117`) is indexed. Miro content is ingested into the existing `search_chunks` store (`pgvector` + `tsvector`), not a separate RAG/vector system. Handwritten ink is not OCR'd.
 
 ### Discord
 - No edits or deletions of existing messages or history.
@@ -55,7 +56,7 @@ The boundary holds only if both layers hold. Neither is sufficient alone.
 - `/optout` excludes a member's messages from indexing and retrieval.
 - Enforced as a filter at retrieval time and skipped at index time.
 - Source messages are never deleted or modified.
-- Opted-out content must not appear in `/digest` output or citations. If `/ask` is re-enabled, the same filter applies to its answers.
+- Opted-out content must not appear in `/digest` output or citations. The same filter applies to `/ask` answers.
 
 ## 4. Evidence-only answers
 
@@ -64,7 +65,7 @@ The boundary holds only if both layers hold. Neither is sufficient alone.
 - `/ask` answers only from retrieved indexed chunks.
 - If retrieval returns no chunk above the relevance threshold, respond with the standard no-evidence message.
 - The model must never fall back to general knowledge.
-- `#decisions` messages are ordinary indexed evidence for `/digest` and a future `/ask`; there is no `/decisions` command.
+- `#decisions` messages are ordinary indexed evidence for `/digest` and `/ask`; there is no `/decisions` command.
 - Meeting transcript chunks are legacy/deferred. The standard no-evidence message text is unchanged because legacy transcript rows may still exist; no new transcript ingestion is active in v1.
 
 Standard no-evidence message:
@@ -101,7 +102,7 @@ Standard no-evidence message:
 - Unit tests cover the read-only guard and citation builders.
 - Static check confirms no write verbs in `src/github/**` or `src/miro/**`.
 - Live GitHub verification: `GET /repos/Ajiet-DevNation/pluto` returns `200`; `POST /repos/Ajiet-DevNation/pluto/issues` returns `403`.
-- Live Miro verification is **pending** — no token and no board allowlist exist yet.
+- Live Miro verification **passed 2026-12-27** for the approved board `uXjVEBI9cmg=` with read-only GET (`boards:read`): 873 items, 0 connectors, 11 searchable frame documents persisted to Neon. Handwritten ink is skipped. Miro citations use the configured visitor share URL. The background refresh depends on the temporary local Ollama tunnel for embeddings.
 
 ---
 
@@ -109,8 +110,10 @@ Standard no-evidence message:
 
 | Item | Status |
 |------|--------|
-| Miro access | `pending` — no token and no approved board allowlist. Client implemented against the read-only REST API with mocked tests; live verification deferred. |
-| GitHub App | `pending` — requires Ajiet-DevNation org owner. Interim read-only fine-grained PAT in use. |
+| Miro access | **resolved/live-verified (2026-12-27)** — read-only GET against the single approved board `uXjVEBI9cmg=`; 873 items, 11 frame documents in Neon; handwritten ink not OCR'd. |
+| GitHub App | `pending` — requires Ajiet-DevNation org owner. Interim read-only fine-grained PAT available locally, but GitHub credentials are not configured on the HeavenCloud host, so scheduled GitHub indexing warns/fails while existing chunks remain in Neon. |
+| Deployment | HeavenCloud Free Node.js 22 `[hvnclld]pluto` (356 MB RAM, 20% CPU, 715 MB disk, Ashburn); weekly manual `!server renew` required. `/ask` embeddings and Miro refresh currently use local Ollama via a temporary Cloudflare tunnel. |
+| Exposed credentials | Earlier screenshots exposed real Discord, Neon, Miro and tunnel credentials; rotate them and never document secret values. |
 | Discord indexing method (webhooks vs polling) | **resolved** — discord.js gateway `MessageCreate` + one startup backfill per allowlisted channel; no webhooks (`contracts/discord.md`). |
 | Cloudflare Workers AI credential owner | **resolved** — provisioned by Khushi, 2026-11-13. Workers AI: Read token, verified against live API. Details in `config.json`. |
 | Cloudflare R2 audio storage | **not used** — L2 transcript-only flow is legacy/deferred; the audio buffer is discarded and no R2 persistence exists. |

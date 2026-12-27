@@ -1,11 +1,12 @@
 # GitHub indexing coverage
 
-> ASK-01 and the `/ask` command/engine were removed from active v1 on 2026-11-18 and restored on 2026-12-09. `/ask` is active in `#pluto`; the five-channel allowlist and 2024+ repository scope below still apply.
-> Indexing coverage remains relevant to `/digest` and corpus storage.
+> ASK-01 and the `/ask` command/engine were removed from active v1 on 2026-11-18 and restored on 2026-12-09. `/ask` is active and deployed in `#pluto`; the five-channel allowlist and 2024+ repository scope below still apply.
+> Indexing coverage remains relevant to `/digest`, `/ask` and corpus storage.
+> **Miro coverage (added 2026-12-27):** Miro is a separate single-board ingestion source into the same `search_chunks` table (`source_type = 'miro'`), not a separate RAG/vector system. Only the approved read-only board `uXjVEBI9cmg=` (`https://miro.com/app/board/uXjVEBI9cmg=/?share_link_id=829488504117`) is indexed; documents are grouped by frame and currently produce **11 searchable frame documents from 873 items** (0 connectors). Typed sticky notes, frames/text and connectors are in scope; handwritten ink is not OCR'd. Refresh runs at startup and every 6 hours and currently depends on the temporary local Ollama tunnel for embeddings. GitHub counts observed 2026-12-27: ~8,433 GitHub chunks (existing host index; scheduled host GitHub indexing currently warns/fails because credentials are not configured on HeavenCloud). Discord: ~77 chunks.
 
 **Owner:** Khushi approves; P2 owner implements.
-**Status:** Draft. Describes what P2 indexes today, what it does not, and the order of the next steps.
-**Related:** `contracts/github.md`, `contracts/search.md`
+**Status:** Draft, updated 2026-12-27. Describes what P2 indexes today, what it does not, and the order of the next steps; Miro live status added.
+**Related:** `contracts/github.md`, `contracts/search.md`, `contracts/security.md`
 
 ## Principle
 
@@ -22,6 +23,16 @@
 | Pull requests | all states, title + body, paginated | `owner/repo#pr-<number>` | PR URL |
 | Commits | default branch, message, paginated | `owner/repo@<sha>` | commit URL |
 | Contributors | public contributor logins and counts | `owner/repo#contributor:<login>` | `/graphs/contributors` |
+
+## Miro source (live)
+
+| Source | Scope | Stable source id | Citation URL (internal) |
+|--------|-------|------------------|-------------------------|
+| Miro | single approved board `uXjVEBI9cmg=`, paginated GET, frame-grouped documents | Miro frame document key | configured visitor share URL `https://miro.com/app/board/uXjVEBI9cmg=/?share_link_id=829488504117` |
+
+Miro known limits: handwritten ink is not OCR'd; only the one configured board is
+read; no comments/diagrams beyond typed items/text and connectors; refresh needs
+Ollama embeddings (currently via temporary tunnel).
 
 ## Known gaps
 
@@ -52,3 +63,4 @@
 - Binary and secret-like content is never indexed.
 - Every indexed item has a stable id so reindexing upserts rather than duplicates.
 - Coverage is limited to public DevNation repositories visible to the GitHub App installation.
+- Miro coverage is limited to the single configured approved board and typed content; no separate Miro vector store is created.

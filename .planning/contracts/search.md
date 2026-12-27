@@ -1,19 +1,34 @@
 # Search contract
 
-Owner: Khushi owns. Approved 2026-11-13; consumer list revised 2026-11-17.
-Consumers: L1 (storage + indexing), L2 (legacy transcript indexing, deferred), P3 (on-demand `/digest` activity snapshot), L3 (meeting-announcer date/time parsing does **not** use retrieval; it only stores events). The `/ask` removal on 2026-11-18 describes the old v1 baseline; `/ask` is active again in v1.
+Owner: Khushi owns. Approved 2026-11-13; consumer list revised 2026-11-17; status updated 2026-12-27.
+Consumers: L1 (storage + indexing), L2 (legacy transcript indexing, deferred), P3 (on-demand `/digest` activity snapshot), L3 (meeting-announcer date/time parsing does **not** use retrieval; it only stores events). The `/ask` removal on 2026-11-18 describes the old v1 baseline; `/ask` is active again and deployed.
 
-## Active `/ask` override (2026-12-09)
+## Active `/ask` override (updated 2026-12-27)
 
-`/ask` and its retrieval runtime are restored and merged to `main`. This section
-overrides the historical provider and removal notes below:
+`/ask` and its retrieval runtime are restored, merged to `main`, and deployed. This
+section overrides the historical provider and removal notes below:
 
-- Embeddings: local Ollama `qwen3-embedding:0.6b`, requested and validated at
-  **768 dimensions**; queries use the Qwen3 retrieval instruction prefix.
-- Generation: local Ollama `qwen3:4b`; thinking is disabled for latency. No
-  hosted inference API or paid model is used by `/ask`.
-- Reranking: local `infinity_emb` with `Qwen/Qwen3-Reranker-0.6B`; failure or
-  timeout falls back to RRF ordering.
+- Embeddings: Ollama `qwen3-embedding:0.6b`, requested and validated at
+  **768 dimensions**; queries use the Qwen3 retrieval instruction prefix. The
+  deployed host reaches Ollama through `OLLAMA_BASE_URL` (currently a temporary
+  Cloudflare tunnel to local Ollama; an always-on VPS is pending).
+- Generation: on the deployed host, Cloudflare Workers AI
+  `@cf/meta/llama-4-scout-17b-16e-instruct` via `ANSWER_PROVIDER=cloudflare`
+  (optional `CLOUDFLARE_ANSWER_MODEL`, `CLOUDFLARE_ANSWER_TIMEOUT_MS`). Local
+  Ollama `qwen3:4b` remains the local/default fallback when
+  `ANSWER_PROVIDER=ollama`; thinking is disabled for latency.
+- Reranking: optional local `infinity_emb` with `Qwen/Qwen3-Reranker-0.6B`;
+  failure, timeout, or absence on the host falls back to RRF ordering.
+- Formatting: generated answers and Miro fallback/list replies use clean bullet
+  formatting; Miro fallback notes render as bold frame headings plus bullet
+  notes. `/digest` is deterministic and separate from `/ask` retrieval.
+- Miro source: the single configured approved board `uXjVEBI9cmg=`
+  (`https://miro.com/app/board/uXjVEBI9cmg=/?share_link_id=829488504117`) is
+  ingested into the same `search_chunks` table (`pgvector` + `tsvector`), not a
+  separate RAG/vector system. Documents are grouped by frame (currently 11 frame
+  documents from 873 items, 0 connectors); typed sticky notes/frames/text are
+  indexed and handwritten ink is not OCR'd. Miro citations use the configured
+  share URL. Refresh runs at startup and every 6 hours.
 - Counts, contributors, issue/PR/commit lists and declared tech stack are
   deterministic PostgreSQL/GitHub facts, never language-model output. Detail
   questions (`Explain issue #N`, `Explain PR #N`, `What was done in the latest
@@ -34,13 +49,14 @@ overrides the historical provider and removal notes below:
   remain mandatory. `/ask` is available only in `#pluto`; Discord evidence is
   limited to the configured five-channel allowlist.
 
-## Historical removed-scope note (2026-11-18)
+## Historical removed-scope note (2026-11-18; superseded 2026-12-09)
 
 - `/ask`, `src/search/ask.ts`, retrieval modules, prompt/contributor/evaluation code,
-  answer generation, evidence gating and their tests/scripts are removed.
-- `search_chunks`, embeddings and the indexing pipeline remain for `/digest` and
-  corpus storage.
-- `#decisions` remains indexed evidence for `/digest`.
+  answer generation, evidence gating and their tests/scripts were removed on
+  2026-11-18 and restored on 2026-12-09.
+- `search_chunks`, embeddings and the indexing pipeline remain for `/digest`, `/ask`
+  and corpus storage.
+- `#decisions` remains indexed evidence for `/digest` and `/ask`.
 
 ## Scope note (2026-11-17)
 
@@ -136,8 +152,8 @@ A chunk is the unit of retrieval and the unit of citation.
 |-------|------|-------|
 | `id` | uuid | primary key |
 | `source_type` | enum | `github` \| `discord` \| `meeting` \| `miro` |
-| `source_id` | text | issue/pr number, message id, transcript id |
-| `source_url` | text | original URL, built by `src/citations` |
+| `source_id` | text | issue/pr number, message id, transcript id, Miro frame key |
+| `source_url` | text | original URL, built by `src/citations`; Miro uses the configured board share URL |
 | `channel_id` | text nullable | Discord only; `null` for other sources |
 | `author_id` | text nullable | used for opt-out filtering |
 | `content` | text | the chunk text |
@@ -292,9 +308,9 @@ Consequences:
   IDF-weighted coverage; a single common word no longer clears the gate.
 - Vector search remains the semantic path for paraphrases.
 
-The calibration was implemented in the removed `src/search/relevance.ts` (deleted
-with `/ask`). It was a scoring normalization, not a change to the configured
-threshold.
+The calibration was implemented in `src/search/relevance.ts` (restored with
+`/ask` on 2026-12-09). It is a scoring normalization, not a change to the
+configured threshold.
 
 ## Answer grounding and safety (2026-11-16 audit)
 
@@ -308,8 +324,8 @@ to 3 sources, or 6 sources for repository-list questions). The prompt:
 - requires the standard `NO_EVIDENCE_MESSAGE` when evidence is insufficient;
 - forbids URLs, source lists, citation markers, guesses and speculation.
 
-Historical only (the `/ask` engine was removed on 2026-11-18): after generation,
-the removed `src/search/ask.ts` applied post-generation guards:
+After generation, the restored `src/search/ask.ts` applies post-generation guards
+(these guarded the original engine and were restored with `/ask` on 2026-12-09):
 
 - `stripInternalPromptLeakage` removes exact echoed prompt instructions (ask
   instructions and system-prompt sentences) from the answer while preserving
@@ -389,7 +405,9 @@ layer computes `displaySources` while keeping the full internal `sources` and
 - multi-repository comparisons may show one source per represented repository
   when a single source cannot support both sides;
 - a source is shown only when it participated in the selected answer evidence,
-  and no source is shown when none supports the answer.
+  and no source is shown when none supports the answer;
+- Miro evidence cites the configured board visitor share URL
+  (`https://miro.com/app/board/uXjVEBI9cmg=/?share_link_id=829488504117`).
 
 The model still must not write URLs, source lists, or bracketed citation
 markers into the answer text; the command appends the selected source footer.
@@ -413,7 +431,13 @@ the chunk). Both filters are required; one is not sufficient.
 ## What is not decided here
 
 - Chunk size tuning — after P2 has real query data
-- Reranking — not in v1
+- Reranking — optional local `infinity_emb` Qwen3 reranker with RRF fallback; not hosted on HeavenCloud (RRF fallback there)
 - Embedding re-index strategy on model change — deferred
+- Always-on Ollama hosting for embeddings — pending; current deployed path uses local Ollama through a temporary Cloudflare tunnel
 - A live full-corpus reindex and a production index rebuild — planned but not
-  executed; see `STATE.md` for pending manual approvals.
+  executed; see `STATE.md` for pending manual approvals. Existing live counts
+  observed 2026-12-27: ~8,433 GitHub chunks, ~77 Discord chunks, 11 Miro frame
+  documents.
+- Planned meeting enhancements (natural-language parser, public event-record
+  cleanup, `/upcoming` bold removal) — not part of this search contract and not
+  implemented.

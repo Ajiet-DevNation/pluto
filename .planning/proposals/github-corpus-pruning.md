@@ -48,6 +48,10 @@ required to distinguish "private/deleted" from "never indexed."
 
 4. **Restrict pruning to `source_type = 'github'`.** Discord, meeting, and Miro
    chunks are outside this proposal and must never be deleted by this process.
+   Miro is live on the single approved board `uXjVEBI9cmg=` (2026-12-27: 11
+   frame documents in `search_chunks`), using the same table as GitHub; its
+   `source_type = 'miro'` rows must be preserved alongside Discord (~77 chunks)
+   and any legacy meeting chunks.
 
 5. **Match source IDs with precise prefixes.** For a stored repository, match
    `lower(source_id)` against the lowercased full name followed by a `#` or `@`
@@ -112,3 +116,9 @@ worked around with name-only pruning.
 - No pruning, reindexing, backfill, migration, or schema change is authorized by
   this document.
 - Database-owner approval is required before any implementation or write.
+
+**Current status (2026-12-27):** Still proposed and unimplemented. No pruning has
+been executed. Pluto is deployed on HeavenCloud Free (`[hvnclld]pluto`); GitHub
+credentials are not configured on the host, so scheduled GitHub indexing currently
+warns/fails while the existing ~8,433 GitHub chunks, ~77 Discord chunks and 11 Miro
+frame documents remain in Neon.

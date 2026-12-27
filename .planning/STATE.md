@@ -1,24 +1,40 @@
 # Pluto — Project State
 
 ## Project Reference
-See: .planning/PROJECT.md (updated 2026-11-17 with the revised v1 scope)
+See: .planning/PROJECT.md (updated 2026-12-27 with the current status)
 
 **Core value:** Make community information easier to find, understand, and manage — with answers based only on actual project records (GitHub, Discord, Miro), always cited to their original source, and never generated from unsupported general knowledge.
 
-**Current focus:** Revised v1 scope (base scope 2026-11-17; P3 revised 2026-11-18; `/ask` restored 2026-12-09). **Seven capabilities are active in v1**: INDEX-01, INDEX-02, INDEX-03, DIGE-01, MEET-02 (Automatic Meeting Announcer), OPTO-01 and ASK-01. `/ask` is active again in `#pluto`: deterministic counts, lists, issue/PR/commit details, branches, contributors, tech stack and latest merged PRs are answered from SQL/GitHub facts, while prose questions use local Ollama retrieval with no paid model. The `/decisions` command and transcript-based meeting pipeline (upload, transcription, summaries, action items, `/meeting actions`) are removed from active v1; `#decisions` remains in the five-channel allowlist and is indexed evidence for `/digest`, and legacy L2 code/tables are retained. **L3 implementation, shared-file integration, and live test-guild acceptance are complete locally.** A real Discord message was detected, persisted in `meeting_events`, and delivered by pg-boss to the test server’s `#pluto`; the delivered message contained no mass mention. The worker now skips late reminders and marks events completed after delivery or when meetings have started. TypeScript/build pass; all 371 tests pass, including database integration tests. Production deployment acceptance and meeting/database contract approval remain pending. **P3 (Pragathi) is the on-demand activity and event-awareness package: `/digest days:N`, `/upcoming meetings`, `/upcoming events`, `/event add`, `/event cancel`, and `/help`. P3 is complete: implementation, 371 passing tests, build, migration and live Discord acceptance all pass. Migration `0009_events` is recorded in the dev DB. Guild command registration is verified; `/digest`, `/upcoming`, `/event add`, `/event cancel`, `/help`, `/ask`, public replies, and the approved 12-hour input/display have been live-verified.** P2 is merged to `main` (`298e557`, PR #10) and the retrieval audit is merged (`2ff2871`, PR #14); `/ask` and its runtime modules were restored on 2026-12-09 (PR #23) and the answer formatters now render bold labels and one-entry-per-line lists. P1 is merged and live-verified (PR #9). L1 is complete. L2 is historically merged but deferred from active v1. Remaining before K3 include INDEX-03 (Miro REST, blocked on token), full-corpus reindex and L3 production/deployment acceptance/approval.
+**Current focus:** v1 is deployed and operating on **HeavenCloud Free** (`[hvnclld]pluto`, Node.js 22, Ashburn; 356 MB RAM / 20% CPU / 715 MB disk, weekly manual renewal). See **Current Status (2026-12-27)** below for the live architecture and remaining items.
+
+### Current Status (2026-12-27)
+
+- **Deployment:** HeavenCloud Free Node.js 22 container `[hvnclld]pluto`; bot is online and live Discord tests passed for `/help`, `/upcoming meetings`, `/upcoming events`, `/event add`, `/ask`, and `/event cancel`/`/digest` where exercised. Free hosting requires `!server renew` every 7 days or the server is suspended/deleted.
+- **Miro indexing:** implemented and live-synced on the approved read-only board `uXjVEBI9cmg=` (`https://miro.com/app/board/uXjVEBI9cmg=/?share_link_id=829488504117`). Current board sync: 873 items, 0 connectors, **11 searchable frame documents**; sticky notes/frames are grouped by frame, handwritten ink is skipped. `npm run index:miro` and the 6-hour background refresh use the single configured board.
+- **Search/data:** Neon PostgreSQL `search_chunks` currently holds approximately 11 Miro frame documents, 77 Discord chunks, and 8,433 GitHub chunks. Miro citations use the visitor share URL.
+- **`/ask`:** deterministic SQL/GitHub facts plus hybrid retrieval. Embeddings remain `qwen3-embedding:0.6b` (768 dimensions) via `OLLAMA_BASE_URL`; answer generation uses Cloudflare Workers AI `@cf/meta/llama-4-scout-17b-16e-instruct` when `ANSWER_PROVIDER=cloudflare`. Local `qwen3:4b` remains the Ollama fallback/local default. All generated/fallback `/ask` replies use clean bullet formatting; Miro fallback notes render as bold frame headings + bullet notes.
+- **Current live dependency:** Ollama embeddings are still served by local Ollama through a temporary Cloudflare tunnel/proxy on the laptop (`OLLAMA_BASE_URL` points to that tunnel). Moving embeddings to an always-on VPS is pending; closing the laptop breaks `/ask` retrieval embeddings and Miro refresh.
+- **`/digest`:** deterministic output now shows GitHub issues created, upcoming meetings/events, and recent GitHub issues. Discord-message/`#decisions` activity lines and the old pull-request/commit footer were removed from the reply.
+- **GitHub:** existing GitHub indexed chunks remain in Neon; GitHub App live verification and host credentials are pending. The HeavenCloud startup log currently warns that GitHub credentials are missing, so scheduled GitHub indexing is failing until configured.
+- **Tests/build:** **382 tests pass**, build clean.
+- **Active v1 scope:** seven capabilities: INDEX-01, INDEX-02, INDEX-03, DIGE-01, MEET-02 (Automatic Meeting Announcer), OPTO-01 and ASK-01. `/ask` is active in `#pluto`: deterministic SQL/GitHub facts answer counts, lists, issue/PR/commit/branch details, contributors, tech stack and latest merged PRs; prose uses hybrid retrieval, Ollama `qwen3-embedding:0.6b` (768 dimensions) via `OLLAMA_BASE_URL`, and Cloudflare Workers AI `@cf/meta/llama-4-scout-17b-16e-instruct` answer generation (`ANSWER_PROVIDER=cloudflare`), with local Ollama `qwen3:4b` fallback/default. Replies use clean bullet formatting. The `/decisions` command and transcript-based meeting pipeline (upload, transcription, summaries, action items, `/meeting actions`) are removed from active v1; `#decisions` remains in the five-channel allowlist and is indexed evidence for `/digest` and `/ask`; legacy L2 code/tables are retained.
+- **L3 / meeting announcer:** implemented, integrated, deployed and test-guild verified. A real Discord message in `#meeting-plans` was detected and persisted in `meeting_events`, and its pg-boss reminder delivered to test `#pluto` with no mass mention. Late jobs skip delivery and events complete after delivery or meeting start. Migration `0008_meeting_events.sql` is recorded. Full production announcer acceptance and meeting/database contract approvals remain pending.
+- **P3 / activity & events:** complete, merged and deployed. `/digest days:N`, `/upcoming meetings`, `/upcoming events`, `/event add`, `/event cancel`, and `/help` are implemented with unit/database integration coverage, migration `0009_events.sql` recorded, guild registration verified and live Discord acceptance passed. On 2026-12-27 `/digest` was simplified to omit Discord/`#decisions` activity counts and the PR/commit footer.
+- **P2 / P1 / L1:** P2 `/ask` is merged, restored (PR #23, #24) and deployed; P1 is merged and live-verified (PR #9); L1 is complete; L2 is historically merged but deferred from active v1.
+- **Known follow-ups:** move Ollama to an always-on VPS; configure GitHub credentials on HeavenCloud; rotate credentials exposed in earlier screenshots; renew weekly or move to a paid plan; implement the planned natural-language meeting parser (`25th jan`) and remove event ID/Added-by from public event records (not yet implemented); optional reranker is not hosted on HeavenCloud (RRF fallback); FULL reindex and contract approvals pending.
 
 ## Team
 - Project Lead: Khushi
 - Bot Development: Pragathi, Likhith
 - UI & Showcase: Two additional members — joining after the bot is completed (status: pending)
 
-## Technical Stack (hosted on heavencloud plan)
+## Technical Stack (hosted on HeavenCloud Free)
 - Backend: TypeScript, Node.js 22, Express.js, Discord.js v14
 - Database: Neon PostgreSQL (pgvector, tsvector, Drizzle ORM)
 - Job Queue: pg-boss
-- GitHub Integration: Read-only GitHub App via Octokit App auth (implementation/live verification pending)
-- Miro Integration: Read-only Miro REST v2, GET only, `boards:read`; typed board content and connectors are in scope, hand-drawn ink is not readable as text. MCP and OCR are dropped.
-- AI & Embeddings: local Ollama `qwen3-embedding:0.6b` (768-dim) for `/ask` embeddings and `qwen3:4b` for grounded answers; optional local `infinity_emb` Qwen3 reranker with RRF fallback. Cloudflare Workers AI `bge-base-en-v1.5` remains for legacy indexing paths; Whisper code is retained for legacy L2, not an active v1 workflow
+- GitHub Integration: Read-only GitHub App via Octokit App auth (code in place; host credentials/live verification pending; interim read-only PAT available locally)
+- Miro Integration: Read-only Miro REST v2, GET only, `boards:read`; approved board `uXjVEBI9cmg=`; typed board content/frames/sticky notes are live-indexed (11 frame documents), connectors supported but none currently on the board; hand-drawn ink is not readable text. MCP and OCR are dropped.
+- AI & Embeddings: Ollama `qwen3-embedding:0.6b` (768-dim) for `/ask` and Miro embeddings (currently reached via a temporary local tunnel); Cloudflare Workers AI `@cf/meta/llama-4-scout-17b-16e-instruct` for `/ask` answer generation when `ANSWER_PROVIDER=cloudflare`; local Ollama `qwen3:4b` remains the local fallback/default; optional `infinity_emb` Qwen3 reranker with RRF fallback. Cloudflare Workers AI `bge-base-en-v1.5` remains for legacy indexing paths; Whisper code is retained for legacy L2, not an active v1 workflow
 - Audio Storage: None in v1. The legacy L2 upload path discards audio after transcription; no active upload workflow
 - Meeting Announcer: deterministic date/time parsing in `Asia/Kolkata`; durable reminders through pg-boss
 
@@ -32,20 +48,21 @@ See: .planning/PROJECT.md (updated 2026-11-17 with the revised v1 scope)
 ## Progress
 | Phase | Status | Requirements | Progress |
 |-------|--------|--------------|----------|
-| Phase 1: Foundation & GitHub & Miro Indexing | ◐ Partial (GitHub code in place; App auth live check and Miro verification pending) | INDEX-01, INDEX-03 | 6/8 |
+| Phase 1: Foundation & GitHub & Miro Indexing | ◐ Partial (GitHub code in place; App auth live check and host credentials pending; Miro implemented and live-indexed on approved board `uXjVEBI9cmg=`) | INDEX-01, INDEX-03 | 7/8 |
 | Phase 2: Discord Indexing & Opt-Out | ✅ Complete (P1 merged and live-verified) | INDEX-02, OPTO-01 | 4/4 |
-| Phase 3: /ask Q&A with Citations | ✅ Restored and merged (2026-12-09; `/ask` active in `#pluto`, local Ollama + deterministic facts, 371 tests pass) | ASK-01 | 8/8 |
-| Phase 4: Project Activity & Event Awareness | ✅ Complete and merged (implementation, tests and live Discord acceptance) | DIGE-01 | 12/12 implemented and live-verified; cancellation and approved additions included |
-| Phase 5: Automatic Meeting Announcer | ◐ Implemented, integrated & test-guild verified | MEET-02 | Shared startup/worker wiring complete; migration 0008 recorded; 371 tests pass (0 fail, 0 skip); typecheck/build pass; real Discord test-guild message detected and reminder delivered by pg-boss; late jobs skip delivery and events complete. Production/deployment acceptance and contract approvals pending. |
-| Phase 6: Hardening & v1 Release | ○ Pending | All active v1 (7) | 0/6 |
+| Phase 3: /ask Q&A with Citations | ✅ Restored, merged and deployed (`/ask` active in `#pluto`; deterministic facts + Qwen3 embeddings + Cloudflare Workers AI answer generation; 382 tests pass) | ASK-01 | 8/8 |
+| Phase 4: Project Activity & Event Awareness | ✅ Complete and merged (implementation, tests and live Discord acceptance; `/digest` output simplified 2026-12-27) | DIGE-01 | 12/12 implemented and live-verified; cancellation and approved additions included |
+| Phase 5: Automatic Meeting Announcer | ◐ Implemented, integrated, test-guild verified and deployed | MEET-02 | Shared startup/worker wiring complete; migration 0008 recorded; 382 tests pass (0 fail, 0 skip); typecheck/build pass; real Discord test-guild message detected and reminder delivered by pg-boss; late jobs skip delivery and events complete. Production acceptance and contract approvals pending. |
+| Phase 6: Hardening & v1 Release | ◐ Partial (deployed on HeavenCloud Free; live command smoke tests passed; always-on Ollama/embeddings, host GitHub credentials, credential rotation and weekly renewal still pending) | All active v1 (7) | 3/6 |
 
 **Deferred / not active v1 phases:** transcript upload and ingestion (INDEX-04), transcript summaries/action items/`/meeting actions` (MEET-01), and the `/decisions` command (DECI-01). L2's upload code remains in the repository but is not in the v1 critical path.
 
 ## `/ask` Retrieval Audit (2026-11-16)
 
-> Historical note (2026-11-18): the `/ask` command and answer/retrieval engine
-> were removed from active v1. This audit is retained only as project history;
-> the chunk schema and indexing pipeline remain.
+> Historical note (2026-11-18; superseded 2026-12-09): the `/ask` command and
+> answer/retrieval engine were briefly removed from active v1 and restored on
+> 2026-12-09. This audit is retained as project history; the chunk schema and
+> indexing pipeline remain active.
 
 Branch: `feature/phase-2-retrieval` (no commits, no merges, no pushes made).
 
@@ -288,7 +305,7 @@ Implemented modules:
 Shared integration (minimal, single-registry rule preserved):
 
 - `src/discord/commands.ts` registers `/digest`, `/upcoming`, `/event`, `/help`
-  alongside `/optout`; no global application commands. `/ask` is not registered.
+  alongside `/optout` and `/ask` in `#pluto`; no global application commands.
 - `src/discord/bot.ts` routes the four new interactions, validates `#events`
   access at startup, and sends the public event record with mass mentions
   disabled.
@@ -298,7 +315,7 @@ Shared integration (minimal, single-registry rule preserved):
 
 Validation performed locally:
 
-- `npm test` equivalent: **318 pass, 0 fail, 0 skip** (P3 coverage plus retained indexing tests; obsolete `/ask` tests were removed).
+- Historical P3 validation (2026-11-18): **318 pass, 0 fail, 0 skip** at that time; current full suite is **382 tests pass** after `/ask` restoration and later changes.
 - `npm run build`: clean.
 - `npm run migrate`: applied `0009_events.sql` and recorded it in
   `schema_migrations` on the dev database.
@@ -315,7 +332,7 @@ Verification completed:
 
 - `/digest`, `/upcoming`, `/event add`, `/event cancel`, `/help`, public replies, and the approved 12-hour input/display are live-verified in the guild.
 - `#events` remains outside the five-channel allowlist and has zero `search_chunks` rows.
-- `/ask` is active in v1 and registered only in `#pluto`; its command, answer runtime, retrieval modules and tests are restored. Deterministic facts answer counts, lists, issues, PRs, commits, branches, contributors and tech stack from SQL/GitHub; prose questions use local Ollama retrieval.
+- `/ask` is active and deployed, registered only in `#pluto`; its command, answer runtime, retrieval modules and tests are active. Deterministic facts answer counts, lists, issues, PRs, commits, branches, contributors and tech stack from SQL/GitHub; prose uses hybrid retrieval, Ollama Qwen3 embeddings via `OLLAMA_BASE_URL`, and Cloudflare Workers AI answer generation on the host (`ANSWER_PROVIDER=cloudflare`).
 - Known interaction: L3 marks a meeting `completed` after its one-hour reminder
   is delivered, so `/upcoming meetings` stops listing it in that final hour. This
   follows the P3 contract's `confirmed`-only wording; changing it needs a
@@ -326,14 +343,14 @@ Verification completed:
 | Package | Owner | Status | Notes |
 |---------|-------|--------|-------|
 | K1 | Khushi | ✅ Merged (PR #1, #2) | Scaffold, Node 22, backend. PAT read access was verified. GitHub App is now installed; App auth code/live verification is still pending. |
-| K2 | Khushi | ◐ Code merged (PR #3, #7); live Miro check pending | Read-only guards, citations, evidence gate, and tests are merged. Miro REST token, approved board IDs, and live read verification are outstanding; there is no shared DevNation Miro workspace yet. |
-| K3 | Khushi | ⬜ Pending | Depends on K2, P3, L3. |
+| K2 | Khushi | ✅ Code merged (PR #3, #7); Miro live-verified (2026-12-27) | Read-only guards, citations, evidence gate, and tests are merged. Miro REST token and approved board `uXjVEBI9cmg=` are configured; read-only GET sync is live (873 items, 11 searchable frame documents). |
+| K3 | Khushi | ◐ Partial — deployed on HeavenCloud Free; live command smoke tests passed; pending always-on Ollama VPS, host GitHub credentials, credential rotation, weekly renewal and contract approvals | Depends on K2, P3, L3. |
 | L1 | Likhith | ✅ Complete (PR #4 + #8, migration fix #12) | Neon/Drizzle, pg-boss, public issue indexing, scheduled worker, idempotent migrations, tests, `vector(768)`/`tsvector` migration. Latest `main` tests/build pass. |
 | L2 | Likhith | ✅ Merged historically (PR #11, #12); ⏸ **deferred from active v1** | Upload endpoint, Whisper transcription, `meeting_transcripts` storage and transcript chunk indexing exist in the repository. No new upload/transcription user workflow is active in v1. The code and tables must not be deleted; L2 is not a prerequisite for L3 or P3. |
-| L3 | Likhith (feature implementation); Khushi (shared integration) | ◐ Implemented, integrated & test-guild verified | **Automatic Meeting Announcer, MVP.** Detects real @everyone/@here mentions plus meeting language in configured #meeting-plans; deterministic Asia/Kolkata parsing anchored to message createdAt; persists valid events; schedules durable pg-boss reminders; registers worker and runs startup reconciliation. Late jobs are skipped; delivered or started meetings are marked completed. Integration wired through `src/cmd/pluto/index.ts` and `src/jobs/worker.ts`; safe listener error boundary and shutdown. Migration `0008_meeting_events.sql` is recorded in the dev DB. 371 tests pass, 0 fail, 0 skip; typecheck/build pass. A real Discord test-guild message was detected, persisted, and delivered to test #pluto by pg-boss; the sent message had no mass mention. No `/meeting` slash command, confirmation, cancel, or reschedule controls in MVP. Remaining: production/deployment acceptance and Khushi approval of meeting/database contracts. |
+| L3 | Likhith (feature implementation); Khushi (shared integration) | ◐ Implemented, integrated, deployed & test-guild verified | **Automatic Meeting Announcer, MVP.** Detects real @everyone/@here mentions plus meeting language in configured #meeting-plans; deterministic Asia/Kolkata parsing anchored to message createdAt; persists valid events; schedules durable pg-boss reminders; registers worker and runs startup reconciliation. Late jobs are skipped; delivered or started meetings are marked completed. Integration wired through `src/cmd/pluto/index.ts` and `src/jobs/worker.ts`; safe listener error boundary and shutdown. Migration `0008_meeting_events.sql` is recorded in the dev DB. 382 tests pass, 0 fail, 0 skip; typecheck/build pass. A real Discord test-guild message was detected, persisted, and delivered to test #pluto by pg-boss; the sent message had no mass mention. No `/meeting` slash command, confirmation, cancel, or reschedule controls in MVP. Remaining: full production announcer acceptance and Khushi approval of meeting/database contracts; planned natural-language parser/public-event cleanup not implemented. |
 | P1 | Pragathi | ✅ Merged and live-verified (PR #9) | Discord allowlist intake, startup backfill, bot-author exclusion, guild-scoped `/optout`; live verification passed. |
-| P2 | Pragathi / Khushi takeover fix | ✅ Merged and restored (PR #10 `298e557`, PR #14 `2ff2871`, PR #23 `67f1efc`, PR #24 `303e9f7`) | `/ask` implementation and retrieval audit were merged, briefly removed on 2026-11-18, and restored on 2026-12-09. The command, answer runtime, retrieval modules, fact store and ask-specific tests are active again; deterministic facts answer counts, lists, issue/PR/commit/branch details, contributors and tech stack from SQL/GitHub, and prose questions use local Ollama retrieval. |
-| P3 | Pragathi | ✅ Complete and merged (implementation, tests and live acceptance) | **On-demand activity and event awareness.** `/digest days:N` returns a deterministic 1–30 day snapshot (default 7) using GitHub issues, indexed Discord messages, a `#decisions` subset, and upcoming meetings/events; no AI narrative and no scheduler. `/upcoming meetings` reads confirmed future `meeting_events`. `/upcoming events` reads scheduled future/ongoing `events` and shows each event ID. `/event add` and `/event cancel` are available to every member; creators can cancel their own events and Manage Events can cancel any event. `/event add` validates strict `YYYY-MM-DD` plus 12-hour or 24-hour time input in `Asia/Kolkata`, displays 12-hour IST, saves the event, sends an ephemeral confirmation, and posts one public record in `#events`. Cancellation marks the row cancelled, posts one public notice, never edits/deletes the original record, and is excluded from upcoming lists. `/help` lists the active v1 commands, including `/ask`. Migration `0009_events.sql` is recorded in the dev DB; commands are registered through the single guild registry. No `/resource`, `/upcoming all`, channel scanning, recurring events, or manual-event reminders. 371 tests pass, 0 fail, 0 skip; build/typecheck pass. `/digest`, `/upcoming`, `/event add`, `/event cancel`, `/help`, public replies, and 12-hour display are live-verified. ASK-01 and `/ask` are restored and registered in `#pluto` as of 2026-12-09. |
+| P2 | Pragathi / Khushi takeover fix | ✅ Merged, restored and deployed (PR #10 `298e557`, PR #14 `2ff2871`, PR #23 `67f1efc`, PR #24 `303e9f7`) | `/ask` implementation and retrieval audit were merged, briefly removed on 2026-11-18, and restored on 2026-12-09. The command, answer runtime, retrieval modules, fact store and ask-specific tests are active; deterministic facts answer counts, lists, issue/PR/commit/branch details, contributors and tech stack from SQL/GitHub. Prose retrieval uses `qwen3-embedding:0.6b` (768) through `OLLAMA_BASE_URL` and Cloudflare Workers AI `llama-4-scout` answer generation (`ANSWER_PROVIDER=cloudflare`). Replies use clean bullet formatting; 382 tests pass. |
+| P3 | Pragathi | ✅ Complete and merged (implementation, tests and live acceptance) | **On-demand activity and event awareness.** `/digest days:N` returns a deterministic 1–30 day snapshot (default 7). As of 2026-12-27 the reply reports only GitHub issues created, upcoming meetings/events, and recent GitHub issues; Discord-message/`#decisions` activity lines and the PR/commit footer were removed. `/upcoming meetings` reads confirmed future `meeting_events`; `/upcoming events` lists scheduled future/ongoing events with IDs; `/event add` and `/event cancel` are available to every member with creator/Manage Events cancellation; `/help` lists commands. Migration `0009_events.sql` is recorded; commands are registered through the single guild registry. 382 tests pass; build/typecheck pass; live Discord acceptance passed. ASK-01 and `/ask` are restored and registered in `#pluto`. |
 
 ### Credentials inventory
 
@@ -345,8 +362,9 @@ Values are never recorded here — only existence, owner, scope and expiry.
 | GitHub App | ✅ Created and installed; auth code/verification pending | Khushi | Ajiet-DevNation installation, read-only repo permissions; public repos | — |
 | GitHub PAT (interim) | ✅ Active | Khushi | Fine-grained, public repos, Contents/Issues/Metadata read | 90 days |
 | Neon `DATABASE_URL` | ✅ Active | Likhith | Dev database, pgvector | — |
-| Miro access token | ❌ Missing | — | Board read | — |
-| Cloudflare Workers AI | ✅ Active | Khushi | Workers AI: Read (account-wide); bge-base-en-v1.5 (768), llama-3.1-8b-instruct, whisper-large-v3-turbo | Token has no TTL — roll quarterly |
+| Miro access token | ✅ Active (live-verified 2026-12-27) | Khushi | Board read (`boards:read`), single approved board `uXjVEBI9cmg=` | — |
+| Ollama local endpoint | ✅ Active via temporary Cloudflare tunnel | Khushi | `qwen3-embedding:0.6b` (768) and `qwen3:4b` local fallback | Tunnel is temporary; VPS pending |
+| Cloudflare Workers AI | ✅ Active | Khushi | Workers AI: Read (account-wide); `@cf/meta/llama-4-scout-17b-16e-instruct` answer generation on host; legacy bge-base-en-v1.5, llama-3.1-8b-instruct, whisper-large-v3-turbo | Token has no TTL — roll quarterly; exposed screenshot credentials need rotation |
 | Cloudflare R2 | ⛔ Not used in v1 | — | Legacy L2 transcript-only flow; no audio persistence | — |
 
 ## Discord Channel Policy
@@ -386,10 +404,10 @@ At the start of each development session:
 - Pending/unresolved decisions are marked `"pending"` in `PROJECT.md` Key Decisions and `config.json`, and are not assumed resolved across sessions.
 
 ## Unresolved / Pending Items
-- **L3 production/deployment acceptance — pending.** A real Discord test-guild message and reminder were verified; the bot was not deployed or tested in the production guild.
-- **P3 live Discord acceptance — complete.** `/digest`, `/upcoming meetings`, `/upcoming events`, `/event add`, `/event cancel`, `/help`, public replies, and 12-hour display were live-verified in the guild; command registration and `0009_events` are verified.
-- **ASK-01 / `/ask` — active again (restored 2026-12-09).** The slash command, `src/ask` handler, answer runtime, retrieval modules and ask-specific tests are restored and merged to `main`. Answers use deterministic SQL/GitHub facts first, then local Ollama retrieval for prose. `#decisions` remains indexed evidence for `/digest`.
-- **P3 PR #18 — open for Khushi review/merge.** Branch `feat/p3-activity-events`; implementation, tests and live acceptance are complete. Do not mark DIGE-01 merged until Khushi approves and the branch merges.
+- **L3 full production announcer acceptance — pending.** A real Discord test-guild message and reminder were verified and the bot is deployed on HeavenCloud Free; full production announcer lifecycle acceptance and contract approvals remain pending.
+- **P3 live Discord acceptance — complete.** `/digest`, `/upcoming meetings`, `/upcoming events`, `/event add`, `/event cancel`, `/help`, public replies, and 12-hour display were live-verified in the guild; command registration and `0009_events` are verified. `/digest` output simplified 2026-12-27.
+- **ASK-01 / `/ask` — active and deployed (restored 2026-12-09).** The slash command, `src/ask` handler, answer runtime, retrieval modules and ask-specific tests are active and merged to `main`. Answers use deterministic SQL/GitHub facts, Ollama `qwen3-embedding:0.6b` embeddings via `OLLAMA_BASE_URL`, and Cloudflare Workers AI `llama-4-scout` generation on the deployed host (`ANSWER_PROVIDER=cloudflare`). `#decisions` remains indexed evidence for `/digest` and `/ask`.
+- **P3 — complete, merged and deployed.** Branch `feat/p3-activity-events`; implementation, 382 tests, live acceptance and `0009_events` are verified.
 - **P3 every-member `/event add` — approved.** Khushi approved open event creation on 2026-11-18; the old Manage Events gate is removed. Any member can create an event and post a public `#events` record.
 - **P3 `/event cancel` — approved, implemented and live-verified.** Khushi approved cancellation on 2026-11-18. Creators can cancel their own events; Manage Events can cancel any event. Cancellation sets `status = 'cancelled'`, posts one public notice, never edits/deletes the original record, and does not remove the row.
 - **P3 12-hour time format — approved.** Khushi approved the 12-hour input/display change on 2026-11-18. 12-hour display is implemented across digest/upcoming/event output, and `/event add` accepts both 12-hour and 24-hour input. `contracts/discord.md` §8.3 records the approved behavior.
@@ -397,11 +415,15 @@ At the start of each development session:
 - P2 full-corpus live reindex using the GitHub App; verify all public repos are enumerated and private repos/files remain excluded
 - `content_hash` backfill for the 7,880 pre-migration rows (production write; SQL prepared in `contracts/database.md`)
 - IVFFlat index rebuild — not required for the runtime fix; any rebuild needs manual approval and `CREATE INDEX CONCURRENTLY` outside a transaction
-- GitHub App live read-only verification; PAT remains fallback until it passes
-- Miro REST access token and approved board IDs — **pending** (no shared DevNation Miro workspace exists)
+- GitHub App live read-only verification; PAT remains fallback until it passes; **host GitHub credentials are not configured on HeavenCloud**, so scheduled GitHub indexing warns/fails while ~8,433 existing GitHub chunks remain in Neon
+- Miro REST access token and approved board `uXjVEBI9cmg=` — **live-verified 2026-12-27**; 873 items, 0 connectors, 11 frame documents; handwritten ink skipped; Miro contract #5 live-verified (formal approval still pending)
+- Always-on Ollama VPS — **pending**; `/ask` embeddings and Miro refresh currently use local Ollama through a temporary Cloudflare tunnel, so closing the laptop breaks those paths
+- Credential rotation — earlier screenshots exposed real Discord, Neon, Miro and tunnel credentials; rotate them and avoid documenting secret values
+- HeavenCloud weekly renewal — free server requires manual `!server renew` every 7 days or it is suspended/deleted
+- Planned meeting enhancements — simple-English parser (`10:00am on 25th jan`), posting meeting summaries in `#events`, removing Event ID/“Added by” from public event records, and removing bold from `/upcoming` titles/dates — **not implemented**
 - Team/mentor agreement on posting five lines of meeting notes in `#meeting-plans` after each meeting — **pending**
 - Cleanup PR #13 (`fix/pre-l3-cleanup`) — merged to `main` (`f335152`)
-- API contract #2 and Miro contract #5 — pending
+- API contract #2 — pending; Miro contract #5 — live-verified, formal approval pending
 - Meeting contract #8 — drafted in `contracts/meeting.md` on 2026-11-17; revised for MVP (no confirmation/cancel/reschedule); **Khushi approval pending**
 - Database contract #1 approval status — pending confirmation by Khushi; `meeting_events` definition added 2026-11-17
 - Audio storage — **legacy L2 only**: no active v1 upload workflow; retained code discards the audio buffer and stores no R2/disk audio
@@ -426,7 +448,7 @@ At the start of each development session:
 | pg-boss mode | Polling (`useListenNotify: false`) — deliberate, because `DATABASE_URL` uses the Neon pooler | `contracts/background-jobs.md` |
 | Retry policy | 3 attempts, exponential backoff | `contracts/background-jobs.md` |
 | Job idempotency | Upsert on `github_id`; singleton jobs, no overlapping runs | `contracts/background-jobs.md` |
-| Embedding model + dimension | `@cf/baai/bge-base-en-v1.5`, **768** (verified live) | `contracts/search.md` |
+| Embedding model + dimension | Current `/ask` + Miro: Ollama `qwen3-embedding:0.6b`, **768** via `OLLAMA_BASE_URL`; legacy indexing: `@cf/baai/bge-base-en-v1.5`, **768** (verified live). Answer generation on host: Cloudflare `@cf/meta/llama-4-scout-17b-16e-instruct` (`ANSWER_PROVIDER=cloudflare`) | `contracts/search.md` |
 | Evidence threshold | `EVIDENCE_MIN_SCORE = 0.4` (v1 starting value, tuned after P2) | `contracts/search.md` |
 | `#pluto-bot` | Logs-only for v1; never indexed. Revisit post-v1 with a bot-author filter | `config.json` channel policy |
 | Cloudflare credential | Provisioned by Khushi; Workers AI Read token | `config.json` credentials |
@@ -448,7 +470,7 @@ At the start of each development session:
 
 | Decision | Value | Recorded in |
 |----------|-------|-------------|
-| PR notifications (PRNT-01) | **Cancelled for v1.** The Takoyaki bot already posts PR notices in the server; Pluto would duplicate them. PRs stay indexed for `/digest` and a future `/ask` | `REQUIREMENTS.md`, `PROJECT.md`, `ROADMAP.md` |
+| PR notifications (PRNT-01) | **Cancelled for v1.** The Takoyaki bot already posts PR notices in the server; Pluto would duplicate them. PRs stay indexed for `/digest` and `/ask` | `REQUIREMENTS.md`, `PROJECT.md`, `ROADMAP.md` |
 | Action items | **Superseded 2026-11-17.** No longer active v1; transcript-derived action items are deferred with L2/MEET-01. The 2026-11-15 P3 ownership decision is historical only. | `PR-PLAN.md`, `PROJECT.md` |
 | v1 capability count | **Nine on 2026-11-15; revised to seven on 2026-11-17** | `REQUIREMENTS.md`, `ROADMAP.md` |
 | #decisions channel | Created 2026-11-15 in the public Information category; added to the allowlist for decision capture. **The `/decisions` command was removed from active v1 on 2026-11-17; the channel remains indexed evidence.** #core-general and #event-ideation were rejected as private Core Channels | `config.json`, `contracts/discord.md` |
@@ -457,11 +479,11 @@ At the start of each development session:
 
 | Decision | Value | Recorded in |
 |----------|-------|-------------|
-| `/decisions` command | **Removed from active v1.** `#decisions` remains in the five-channel allowlist; its human-authored messages are evidence for `/digest` and a future `/ask`. No decisions service module is required. | `REQUIREMENTS.md`, `PROJECT.md`, `ROADMAP.md`, `contracts/search.md` |
+| `/decisions` command | **Removed from active v1.** `#decisions` remains in the five-channel allowlist; its human-authored messages are evidence for `/digest` and `/ask`. No decisions service module is required. | `REQUIREMENTS.md`, `PROJECT.md`, `ROADMAP.md`, `contracts/search.md` |
 | Transcript upload and transcription | **Deferred from active v1.** L2 code, `meeting_transcripts` and existing chunks are retained and must not be deleted. | `PROJECT.md`, `REQUIREMENTS.md`, `contracts/database.md` |
 | Meeting summaries, action items and `/meeting actions` | **Deferred (MEET-01).** No active assignment; do not implement from the old PR plan. | `PROJECT.md`, `REQUIREMENTS.md`, `PR-PLAN.md` |
 | Voice recording | **Out of scope.** Do not join, listen to, record or index voice channels. | `PROJECT.md`, `contracts/meeting.md`, `contracts/discord.md` |
-| Automatic Meeting Announcer | **New MEET-02, implemented by L3 (Likhith), with shared startup integration by Khushi.** Detection, parsing, auto-persistence, scheduling, delivery and tests; no confirmation or slash command in MVP. Test-guild acceptance passed; production/deployment acceptance pending. | `REQUIREMENTS.md`, `ROADMAP.md`, `PR-PLAN.md`, `contracts/meeting.md` |
+| Automatic Meeting Announcer | **New MEET-02, implemented by L3 (Likhith), with shared startup integration by Khushi.** Detection, parsing, auto-persistence, scheduling, delivery and tests; no confirmation or slash command in MVP. Deployed and test-guild acceptance passed; full production announcer acceptance pending. | `REQUIREMENTS.md`, `ROADMAP.md`, `PR-PLAN.md`, `contracts/meeting.md` |
 | Active v1 capability count (2026-11-17) | **Seven at that time** (was nine). PRNT-01 cancelled; INDEX-04 and MEET-01 deferred; DECI-01 removed from active v1. ASK-01 was removed on 2026-11-18, leaving six. | `REQUIREMENTS.md`, `ROADMAP.md` |
 | Meeting timezone | **`Asia/Kolkata`**, with relative dates resolved from the original announcement's `createdAt`. | `contracts/meeting.md` |
 | Date/time parsing | **Deterministic, testable parsing.** No new AI provider; ambiguous input asks the announcer to clarify. | `contracts/meeting.md` |
@@ -476,7 +498,7 @@ At the start of each development session:
 | Weekly digest | **Replaced.** No scheduled AI-written digest. `DIGE-01` is now an on-demand deterministic `/digest days:N` snapshot. | `REQUIREMENTS.md`, `ROADMAP.md`, `PR-PLAN.md` |
 | Event awareness | **Added to P3.** `/upcoming meetings` reads `meeting_events`; `/upcoming events` reads the new `events` table; `/event add` stores manual events and posts a public record in `#events` (id `1572348309509644289`). | `REQUIREMENTS.md`, `ROADMAP.md`, `PR-PLAN.md`, `config.json` |
 | Help command | **Added.** `/help` lists the available guild-scoped commands. | `REQUIREMENTS.md`, `PR-PLAN.md` |
-| `/ask` command / ASK-01 | **Removed from active v1 on 2026-11-18.** The `/ask` slash command, handler, answer runtime, retrieval modules, evaluation scripts and ask-specific tests were removed because the live answer path is not working reliably. The chunk schema and embedding/indexing pipeline are retained for `/digest` and corpus storage. Active v1 is six capabilities. `#decisions` remains indexed evidence for `/digest`. | `REQUIREMENTS.md`, `ROADMAP.md`, `PR-PLAN.md`, `PROJECT.md`, `contracts/discord.md`, `contracts/search.md`, `STATE.md` |
+| `/ask` command / ASK-01 | **Removed from active v1 on 2026-11-18; superseded 2026-12-09 (restored, merged and deployed).** The `/ask` command, handler, answer runtime, retrieval modules, evaluation scripts and ask-specific tests were restored; deterministic SQL/GitHub facts plus hybrid retrieval, Ollama Qwen3 embeddings and Cloudflare Workers AI generation are active in `#pluto`. `#decisions` remains indexed evidence for `/digest` and `/ask`. | `REQUIREMENTS.md`, `ROADMAP.md`, `PR-PLAN.md`, `PROJECT.md`, `contracts/discord.md`, `contracts/search.md`, `STATE.md` |
 | Removed P3 ideas | `/resource` and `/upcoming all` are not in v1; no channel scanning, recurring events, or manual-event reminders. | `REQUIREMENTS.md`, `PR-PLAN.md` |
 
 ## Citation and channel safety rules
@@ -496,4 +518,4 @@ At the start of each development session:
 
 ---
 
-*Last updated: 2026-12-09 — ASK-01 and `/ask` are restored and merged to `main` (PR #23, #24); deterministic facts answer counts, lists, issue/PR/commit/branch details, contributors and tech stack from SQL/GitHub, and prose questions use local Ollama retrieval with no paid model. Answer formatting uses bold labels and one-entry-per-line lists. P3 on-demand activity and event-awareness is complete and merged (`/digest`, `/upcoming`, `/event add`, `/event cancel`, `/help`). All 371 tests pass, `tsc --noEmit` is clean, `0009_events` is recorded, and live acceptance passed. Active v1 is seven capabilities: INDEX-01/02/03, DIGE-01, MEET-02, OPTO-01 and ASK-01. L3 implementation, shared integration, and real test-guild acceptance are verified; production/deployment acceptance and contract approvals are pending.*
+*Last updated: 2026-12-27 — Pluto is deployed on HeavenCloud Free (`[hvnclld]pluto`, Node.js 22, Ashburn; 356 MB RAM / 20% CPU / 715 MB disk; weekly manual `!server renew`). Neon PostgreSQL holds ~8,433 GitHub chunks, ~77 Discord chunks and 11 Miro frame documents (873 items, 0 connectors, handwritten ink skipped; single approved board `uXjVEBI9cmg=` cited via its visitor share URL). `/ask` is active and deployed in `#pluto`: deterministic SQL/GitHub facts, Ollama `qwen3-embedding:0.6b` (768 dimensions) via `OLLAMA_BASE_URL`, and Cloudflare Workers AI `@cf/meta/llama-4-scout-17b-16e-instruct` answer generation (`ANSWER_PROVIDER=cloudflare`), with local Ollama `qwen3:4b` fallback/default; replies use clean bullet formatting and Miro fallback notes use bold frame headings + bullet notes. `/digest` reporting was simplified on 2026-12-27. Build/typecheck pass and all 382 tests pass; `0009_events` and `0008_meeting_events` are recorded. Active v1 is seven capabilities: INDEX-01/02/03, DIGE-01, MEET-02, OPTO-01 and ASK-01. Pending: always-on Ollama VPS (current embeddings depend on a temporary local tunnel), host GitHub credentials, credential rotation for exposed secrets, full production announcer acceptance, planned meeting-parser/public-event cleanup work, and contract approvals.*

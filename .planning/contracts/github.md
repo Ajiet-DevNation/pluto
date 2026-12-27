@@ -2,8 +2,9 @@
 
 **Contract:** #4 — GitHub access and source indexing
 **Owner:** Khushi
-**Status:** Draft for review as part of the P2 indexing fix
+**Status:** Draft for review as part of the P2 indexing fix; updated 2026-12-27 with deployed-host status
 **Applies to:** K1, L1, P2, L3, and GitHub-backed search
+**Current deployment note (2026-12-27):** GitHub indexing code and migrations are in place and existing GitHub chunks (~8,433) remain in Neon. GitHub credentials are **not configured on the HeavenCloud host**, so scheduled GitHub indexing logs a missing-credentials warning and fails until configured. The read-only PAT remains available locally; App install/live verification is still pending.
 
 ## Authentication
 
@@ -43,3 +44,12 @@ complete index.
 All GitHub source requests are GET-only. GitHub App installation-token creation
 is authentication, not a write to a repository. The PAT remains available until
 the App path passes live verification.
+
+## Interaction with other sources
+
+GitHub indexing writes only GitHub data (`repositories`, `issues`, and
+`search_chunks` rows with `source_type = 'github'`). Non-GitHub sources in
+`search_chunks` — Discord, legacy meeting transcripts, and the live single-board
+Miro ingestion (11 frame documents) — are separate and must not be pruned,
+modified, or replaced by GitHub reindexing. Miro uses the same `search_chunks`
+table, not a separate RAG/vector system.
