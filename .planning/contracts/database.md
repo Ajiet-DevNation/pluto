@@ -1,7 +1,7 @@
 # Database schema contract
 
 Owner: Likhith proposes; Khushi approves.
-Status: Draft — pending Khushi approval (revised 2026-11-18 to add manual `events`, define the on-demand activity/event-awareness scope, and record that `/ask` and its answer/retrieval engine were removed while the chunk schema remains for indexing (superseded 2026-12-09: `/ask` and its fact/retrieval tables are active again); revised 2026-11-17 to add `meeting_events` and mark transcript storage legacy/deferred).
+Status: Draft — pending Khushi approval (updated 2026-12-27: Miro ingests into existing `search_chunks` with live 11 frame documents; `/ask` fact/retrieval tables and runtime are active and deployed on HeavenCloud Free with Cloudflare Workers AI answer generation and Ollama Qwen3 embeddings); revised 2026-11-18 to add manual `events`, define the on-demand activity/event-awareness scope, and record that `/ask` and its answer/retrieval engine were removed while the chunk schema remains for indexing (superseded 2026-12-09: `/ask` and its fact/retrieval tables are active again); revised 2026-11-17 to add `meeting_events` and mark transcript storage legacy/deferred.
 Consumers: L1 (storage + indexing), L2 (legacy meeting transcripts, deferred), L3 (Automatic Meeting Announcer: `meeting_events`), P3 (activity snapshot and manual `events`/`/upcoming`), and the indexing pipeline.
 
 ## Purpose
@@ -77,7 +77,7 @@ because GitHub node ids exceed `integer` range (observed value: 2627377453).
 
 ## Additional tables
 
-`discord_messages` below remains planned/not created (P1 uses a JSON store). `meeting_transcripts` is implemented but legacy/deferred. `meeting_events` is the active v1 addition for L3. `events` is the active v1 addition for P3's manual club events; it is deliberately separate from `meeting_events`.
+`discord_messages` below remains planned/not created (P1 uses a JSON store). `meeting_transcripts` is implemented but legacy/deferred. `meeting_events` is the active v1 addition for L3. `events` is the active v1 addition for P3's manual club events; it is deliberately separate from `meeting_events`. Miro has **no separate table or vector store**: live Miro content is stored in the existing `search_chunks` table (`source_type = 'miro'`); on 2026-12-27 the Neon database held 11 Miro frame documents, ~77 Discord chunks and ~8,433 GitHub chunks.
 
 ### `discord_messages`
 
@@ -221,21 +221,24 @@ Migration:
 
 ### `search_chunks`
 
-Searchable chunks backing indexing and `/digest`. The table is created
+Searchable chunks backing indexing, `/digest` and `/ask`. The table is created
 by `drizzle/migrations/0004_search_chunks.sql` and represented in
 `src/db/schema.ts`. Embeddings and generated full-text vectors are stored here per
 `contracts/search.md`. Existing chunks from meeting transcripts use
 `source_type = 'meeting'` and are legacy/deferred: no new transcript ingestion is
 active in v1, and the announcer does not write chunks. `#decisions` messages are
-ordinary `source_type = 'discord'` chunks and remain eligible evidence.
+ordinary `source_type = 'discord'` chunks and remain eligible evidence. Miro
+content is `source_type = 'miro'`, grouped into documents by frame for the single
+configured approved board `uXjVEBI9cmg=`, and stored in this same table (live:
+11 frame documents from 873 items; handwritten ink is not OCR'd).
 
 | Column | Type | Nullable | Notes |
 |--------|------|----------|-------|
 | `id` | uuid | NO | primary key |
 | `source_type` | text | NO | `github` \| `discord` \| `meeting` \| `miro` |
-| `source_id` | text | NO | stable source key (issue, PR, commit, README, repo file, Discord message, transcript) |
+| `source_id` | text | NO | stable source key (issue, PR, commit, README, repo file, Discord message, transcript, Miro frame document) |
 | `chunk_index` | integer | NO | zero-based position within the source |
-| `source_url` | text | YES | original source URL; nullable for records without a citable URL |
+| `source_url` | text | YES | original source URL; nullable for records without a citable URL; Miro uses the configured board share URL |
 | `channel_id` | text | YES | Discord only; `null` for other sources |
 | `author_id` | text | YES | used for opt-out filtering |
 | `content` | text | NO | the chunk text |
@@ -254,7 +257,8 @@ Indexes:
 
 Constraints:
 - `embedding` dimension is hard-constrained to **768** (verified live against
-  `@cf/baai/bge-base-en-v1.5`). Changing it requires a migration + re-index.
+  legacy `@cf/baai/bge-base-en-v1.5` and current Ollama `qwen3-embedding:0.6b`).
+  Changing it requires a migration + re-index.
 - Chunk identity: `(source_type, source_id, chunk_index)` must be unique.
   Re-indexing upserts; it must not create duplicates.
 
@@ -275,7 +279,8 @@ Live index metadata:
 - The index's computed list count is not exposed by a catalog view. During the
   audit, a temporary transaction-local `enable_seqscan=off` was used to force
   index probes; recall stopped changing between probes 64 and 1000, so the
-  effective count is at most ~64–100 on the current 7,880-chunk table.
+  effective count is at most ~64–100 on the then-7,880-chunk table (current corpus
+  observed 2026-12-27 is ~8,521 chunks including 11 Miro documents).
   It is **not** 8: probes=8 recalls only 65.6% of exact top-5.
 
 The application sets `ivfflat.probes` with
@@ -301,9 +306,10 @@ No index rebuild, replacement, or migration was performed. If one is needed:
 
 ### `content_hash` backfill (pending approval)
 
-All 7,880 existing rows currently have `content_hash = NULL` because they were
-embedded before migration `0005_search_chunk_hash.sql`. A normal reindex will
-therefore re-embed every chunk instead of skipping unchanged content. Backfilling
+The original 7,880 rows had `content_hash = NULL` because they were embedded
+before migration `0005_search_chunk_hash.sql`; the backfill below remains
+**pending approval and unexecuted**. A normal reindex re-embeds chunks without a
+hash instead of skipping unchanged content. Backfilling
 the hash does **not** require re-embedding, but it is a production data write and
 has not been executed. Proposed one-time operation, to be reviewed and approved:
 
@@ -352,7 +358,7 @@ notice.
 ## What is not in this contract
 
 - Chunk size / overlap tuning (after P2 has real query data)
-- Reranking (not in v1)
-- Miro table structure (pending token and live verification)
+- Reranking (optional local Qwen3 reranker with RRF fallback; not hosted on HeavenCloud)
+- A separate Miro table or vector store — not created; Miro rows live in `search_chunks` (see above)
 - Transcript-derived summary or action-item tables (deferred with MEET-01)
 - A second meeting-event table or alternative meeting identity (not permitted without documented justification). Manual club events use the separate `events` table above.

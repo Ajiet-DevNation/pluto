@@ -1,7 +1,7 @@
 # Background jobs contract
 
 Owner: Likhith proposes; Khushi approves.
-Status: approved 2026-11-13; revised 2026-11-17 to add `send-meeting-reminder` and mark transcript indexing legacy/deferred.
+Status: approved 2026-11-13; revised 2026-11-17 to add `send-meeting-reminder` and mark transcript indexing legacy/deferred; updated 2026-12-27 with Miro refresh and deployed-host notes.
 Consumers: L1 (GitHub indexing), L3 (meeting reminders), P3 (no queue: `/digest` is on-demand), Khushi (shared worker startup).
 
 ## Runtime
@@ -27,13 +27,26 @@ existing queue; the transcript upload workflow is legacy/deferred. This is a
 pre-existing condition, not a pattern to copy. The new meeting-reminder queue
 **must** register an actual worker.
 
+**Live status (2026-12-27):** Pluto runs on HeavenCloud Free (`[hvnclld]pluto`,
+Node.js 22, weekly manual renewal). The `send-meeting-reminder` worker is
+registered and test-guild reminder delivery was verified. Miro board refresh
+(`reconcileMiroBoard`) runs at startup and on a 6-hour interval for the single
+approved board `uXjVEBI9cmg=`, using the existing `search_chunks` table. Startup
+now continues if Discord sync fails; failures are logged rather than crashing the
+whole process. On the host, GitHub credentials are not configured, so scheduled
+GitHub indexing logs a missing-credentials warning and fails while existing
+GitHub chunks remain in Neon. Miro refresh and `/ask` embedding calls currently
+depend on local Ollama reached through a temporary Cloudflare tunnel; an
+always-on Ollama VPS is pending.
+
 ## Queues
 
 | Queue | Payload | Schedule | Policy | Status |
 |-------|---------|----------|--------|--------|
 | `index-github-issues` | `{}` | on startup + every 30 min | singleton, retryLimit 3, retryBackoff | Existing; currently run via in-process interval, no `boss.work` processor; preserve cadence |
 | `index-transcript` | `{ meetingId, title, content, source, sourceUrl?, audioFilename?, audioDurationSeconds?, language?, transcribedAt? }` | on upload | singleton, retryLimit 3, retryBackoff | **Legacy/deferred** — no active v1 upload workflow |
-| `send-meeting-reminder` | `{ meetingId: string, eventVersion: number }` | `start_at - 1 hour` | singleton key, retryLimit 3, retryBackoff, registered worker | **New in v1 (L3)** |
+| Miro board refresh (`reconcileMiroBoard`) | configured single board `uXjVEBI9cmg=` | startup + every 6 hours | in-process interval (not a pg-boss queue); idempotent frame-document upsert | **Live (2026-12-27)** — 11 frame documents from 873 items; embeddings via `OLLAMA_BASE_URL` (currently temporary local tunnel) |
+| `send-meeting-reminder` | `{ meetingId: string, eventVersion: number }` | `start_at - 1 hour` | singleton key, retryLimit 3, retryBackoff, registered worker | **Implemented in v1 (L3)** — worker registered, test-guild delivery verified |
 
 Queues are created explicitly at startup before any `send`/`schedule` call.
 
@@ -176,7 +189,10 @@ Discord delivery.
   MEET-01 and have no queue here.
 - The GitHub indexing cadence (startup + 30 minutes) and the whole-corpus refresh
   interval (6 hours) are preserved.
+- The Miro board refresh is not a pg-boss queue: it uses the same in-process
+  startup + 6-hour interval pattern and currently requires the Ollama embedding
+  endpoint.
 
 ---
 
-*Last updated: 2026-11-17 — added the durable `send-meeting-reminder` queue, delivery/recovery rules and the honest at-least-once guarantee; marked transcript indexing legacy/deferred.*
+*Last updated: 2026-12-27 — recorded live HeavenCloud deployment, Miro startup/6-hour refresh for the single approved board (no separate queue or vector store), registered meeting-reminder worker, startup resilience when Discord sync fails, and current missing GitHub credentials on the host.*

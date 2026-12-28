@@ -2,7 +2,7 @@
 
 **Contract:** #3 — Discord (commands + channel configuration + permissions)
 **Owner:** Pragathi proposes; Khushi approves
-**Status:** Approved and merged with P1 in PR #9 (`c964678`, 2026-11-14). P2 `/ask` was merged historically, briefly removed on 2026-11-18, and restored on 2026-12-09: the command is active only in `#pluto`, with local Ollama retrieval and deterministic SQL/GitHub facts. Meeting-announcer detection and interaction rules were added 2026-11-17 and defer to `contracts/meeting.md`. P3 activity and event commands were added 2026-11-18 and defer to `contracts/database.md`.
+**Status:** Approved and merged with P1 in PR #9 (`c964678`, 2026-11-14); updated 2026-12-27. P2 `/ask` was merged historically, briefly removed on 2026-11-18, and restored on 2026-12-09: the command is active and deployed only in `#pluto`, with deterministic SQL/GitHub facts plus hybrid retrieval (Ollama `qwen3-embedding:0.6b` via `OLLAMA_BASE_URL`; Cloudflare Workers AI `@cf/meta/llama-4-scout-17b-16e-instruct` answer generation when `ANSWER_PROVIDER=cloudflare`, local Ollama `qwen3:4b` fallback/default). Replies use clean bullet formatting; Miro fallback notes render as bold frame headings plus bullet notes. Meeting-announcer detection and interaction rules were added 2026-11-17 and defer to `contracts/meeting.md`. P3 activity and event commands were added 2026-11-18 and defer to `contracts/database.md`; `/digest` output was simplified on 2026-12-27. Deployment is HeavenCloud Free Node.js 22 `[hvnclld]pluto` (weekly manual renewal).
 **Consumers:** P1 (Discord indexing, `/optout`), P3 (`/digest`, `/upcoming`, `/event`, `/help`), L3 (meeting-announcer detection/interaction), CP3, CP5.
 **Sources:** `.planning/PR-PLAN.md` §Shared Technical Contracts; `.planning/config.json` → `planning.discord`; `contracts/security.md`; `contracts/search.md`.
 
@@ -22,7 +22,7 @@
 
 ### Out of scope
 
-- `/ask` (P2) is active again as of 2026-12-09 and registered only in `#pluto`. It answers deterministic facts from SQL/GitHub and prose questions through local Ollama retrieval. P3 adds `/digest`, `/upcoming`, `/event`, and `/help`; see §8.3.
+- `/ask` (P2) is active again as of 2026-12-09 and registered only in `#pluto`. It answers deterministic facts from SQL/GitHub and prose questions through grounded hybrid retrieval: Ollama Qwen3 embeddings via `OLLAMA_BASE_URL`, and Cloudflare Workers AI `llama-4-scout` answer generation on the deployed host (`ANSWER_PROVIDER=cloudflare`; local Ollama `qwen3:4b` fallback/default). P3 adds `/digest`, `/upcoming`, `/event`, and `/help`; see §8.3.
 - Meeting transcript uploads, transcripts, summaries, action items and `/meeting actions` (deferred with L2/MEET-01). The `/decisions` command is removed from active v1; `#decisions` remains an indexed channel.
 - The automatic meeting announcer's detection/confirmation behaviour is specified in `contracts/meeting.md`. This contract only defines its Discord-channel, mention, authorization and output rules.
 - Embeddings, chunking and vector storage (search contract / L1; P2 integrates).
@@ -187,7 +187,7 @@ The meeting announcer is a separate consumer of the gateway stream. It does not 
 5. **Scope:** ignore other channels, DMs, system messages and empty messages.
 6. **Independence:** dispatch detection through its own error boundary. A detection error is logged and does not affect indexing; an indexing error does not affect detection.
 7. **No event without confirmation:** detection only produces a candidate. Confirmation, cancellation and rescheduling behaviour and authorization are defined in `contracts/meeting.md`.
-8. **Decisions and other channels:** `#decisions` remains an ordinary indexed channel; its messages are evidence for `/digest` and a future `/ask`, not meeting announcements.
+8. **Decisions and other channels:** `#decisions` remains an ordinary indexed channel; its messages are evidence for `/digest` and `/ask`, not meeting announcements.
 
 ---
 
@@ -305,7 +305,7 @@ All are guild-scoped and must reject DMs/foreign guilds ephemerally.
 
 | Command | Options | Behavior | Reply |
 |---------|---------|----------|-------|
-| `/digest` | `days` integer 1–30, default 7 | Deterministic activity snapshot from indexed GitHub issues, Discord records, `#decisions`, and upcoming meetings/events. No AI narrative, no PR/commit counts until reliable dates exist. | Public |
+| `/digest` | `days` integer 1–30, default 7 | Deterministic activity snapshot: GitHub issues created, upcoming meetings/events, and recent GitHub issues. No AI narrative; no PR/commit counts. **2026-12-27:** Discord-message/`#decisions` activity counts and the old PR/commit footer were removed from the reply. | Public |
 | `/upcoming meetings` | none | Confirmed future meetings from `meeting_events`, sorted by start. | Public |
 | `/upcoming events` | none | Scheduled future/ongoing manual events from `events`, sorted by start. | Public |
 | `/event add` | `title`, `date` (`YYYY-MM-DD`), `time` (12-hour `h:MM AM/PM` or 24-hour `HH:MM`), optional `end` (same time formats), optional `description` | Available to every member; validate future start and end-after-start in `Asia/Kolkata`; insert one `events` row; post one public record in configured `#events`. All displayed times use 12-hour IST. | Ephemeral confirmation, plus one public channel message |
@@ -323,6 +323,7 @@ Rules:
 - **2026-11-18, approved by Khushi:** `/event add` is available to every member, so any member can write an `events` row and post a public record in `#events`. There is no delete path; cancellation is the v1 lifecycle change.
 - **2026-11-18, approved by Khushi:** `/event cancel` is available to every member. The creator can cancel their own event; members with Manage Events can cancel any event. Cancellation sets `status = 'cancelled'`, posts one public cancellation notice in `#events`, and never edits or deletes the original `#events` message. Repeating a cancellation is idempotent and posts nothing further.
 - **2026-11-18, live-verified:** all P3 commands, public replies, and 12-hour display passed live acceptance in the guild; `#events` remained unindexed.
+- **2026-12-27, deployed and smoke-tested:** `/digest` output simplified as above; live Discord smoke tests passed on HeavenCloud Free. Planned natural-language meeting parsing (`10:00am on 25th jan`), posting meeting summaries in `#events`, removing Event ID/“Added by” from public event records, and removing bold from `/upcoming` titles/dates are **not implemented**.
 
 ### 8.4 Interactions
 

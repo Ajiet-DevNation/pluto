@@ -1,10 +1,10 @@
 # Requirements: Pluto
 
 **Defined:** 2026-11-12
-**Revised:** 2026-12-09
+**Revised:** 2026-12-27
 **Core Value:** Make community information easier to find, understand, and manage — with answers based only on actual project records, always cited to their original source, and never generated from unsupported general knowledge.
 
-Seven Pluto capabilities belong to the first official release (v1). The 2026-12-09 revision restored the `/ask` command and ASK-01 to active v1: deterministic facts answer counts, lists, issues, PRs, commits, branches, contributors and tech stack from SQL/GitHub, and prose questions use local Ollama `qwen3:4b` retrieval with `qwen3-embedding:0.6b`, a reranker and an evidence gate. No paid model is used. The earlier 2026-11-18 revision had removed `/ask` because the live answer path was unreliable; that removal is superseded. The 2026-11-17 revision removed the `/decisions` command from active v1, deferred the transcript-based meeting pipeline (upload, transcription, summaries, action items, `/meeting actions`), and added the Automatic Meeting Announcer (MEET-02). Automatic PR notifications (PRNT-01) were cancelled on 2026-11-15. Deferred and removed capabilities are listed below.
+Seven Pluto capabilities belong to the first official release (v1). The 2026-12-09 revision restored the `/ask` command and ASK-01 to active v1: deterministic facts answer counts, lists, issues, PRs, commits, branches, contributors and tech stack from SQL/GitHub, and prose questions use grounded retrieval with `qwen3-embedding:0.6b` (768 dimensions), an optional reranker and an evidence gate. As of 2026-12-27, deployed `/ask` answer generation uses Cloudflare Workers AI `@cf/meta/llama-4-scout-17b-16e-instruct` (`ANSWER_PROVIDER=cloudflare`), with local Ollama `qwen3:4b` as the local fallback/default; embeddings use Ollama through `OLLAMA_BASE_URL`. The earlier 2026-11-18 revision had removed `/ask` because the live answer path was unreliable; that removal is superseded. The 2026-11-17 revision removed the `/decisions` command from active v1, deferred the transcript-based meeting pipeline (upload, transcription, summaries, action items, `/meeting actions`), and added the Automatic Meeting Announcer (MEET-02). Automatic PR notifications (PRNT-01) were cancelled on 2026-11-15. Deferred and removed capabilities are listed below. Current deployment: HeavenCloud Free Node.js 22 (`[hvnclld]pluto`, weekly manual renewal) with Neon PostgreSQL; Miro is indexed only for the single approved board `uXjVEBI9cmg=` (`https://miro.com/app/board/uXjVEBI9cmg=/?share_link_id=829488504117`) and handwritten ink is not OCR'd.
 
 ## v1 Requirements
 
@@ -28,6 +28,7 @@ Seven Pluto capabilities belong to the first official release (v1). The 2026-12-
     1. Bot connects to Miro via REST v2 with `boards:read` and issues GET requests only
     2. Typed board content (such as text boxes, cards, and frame titles) and connectors are indexed and searchable; hand-drawn ink is not treated as text because Miro does not convert handwriting to text
     3. No write operations are performed on Miro, and only approved public/shared boards are indexed
+  - 2026-12-27 status: **implemented and live-indexed for the single approved board `uXjVEBI9cmg=`** (`https://miro.com/app/board/uXjVEBI9cmg=/?share_link_id=829488504117`). The board sync found 873 items and 0 connectors, producing **11 searchable frame documents** grouped by frame; sticky notes and typed text are indexed, handwritten ink is skipped. Miro remains an ingestion source into existing `search_chunks` (`pgvector` + `tsvector`), not a separate RAG/vector system. `npm run index:miro` and the every-6-hour background refresh (also at startup) use this board. Current background refresh depends on the temporary local Ollama tunnel for embeddings.
 
 ### Q&A
 
@@ -39,7 +40,7 @@ Seven Pluto capabilities belong to the first official release (v1). The 2026-12-
     4. No unsupported general knowledge is used in answers
     5. Contributor questions use the on-demand read-only GitHub contributors API, report anonymous contributions honestly, and never guess names from commits or PRs
     6. Internal prompt instructions never appear in the answer text
-  - 2026-12-09 status: **active and merged to `main`.** The `/ask` command, handler, answer runtime, retrieval modules, fact store and ask-specific tests are restored. It works only in `#pluto` and over the five allowlisted channels plus 2024+ public DevNation repositories. Deterministic facts answer counts, lists, issue/PR/commit/branch details, contributors, tech stack and latest merged PRs; prose uses local Ollama retrieval. `#decisions` remains indexed evidence for `/digest`.
+  - 2026-12-27 status: **active, merged and deployed.** The `/ask` command, handler, answer runtime, retrieval modules, fact store and ask-specific tests are active. It works only in `#pluto` and over the five allowlisted channels plus 2024+ public DevNation repositories. Deterministic facts answer counts, lists, issue/PR/commit/branch details, contributors, tech stack and latest merged PRs; prose uses hybrid retrieval and an evidence gate. Embeddings use Ollama `qwen3-embedding:0.6b` (768 dimensions) via `OLLAMA_BASE_URL`; answer generation uses Cloudflare Workers AI `@cf/meta/llama-4-scout-17b-16e-instruct` when `ANSWER_PROVIDER=cloudflare`, with local Ollama `qwen3:4b` as fallback/default. Replies use clean bullet formatting; Miro fallback notes render as bold frame headings plus bullet notes. `#decisions` remains indexed evidence for `/digest` and `/ask`. 382 tests pass; build/typecheck pass.
 
 ### Project Activity & Events
 
@@ -58,7 +59,7 @@ Seven Pluto capabilities belong to the first official release (v1). The 2026-12-
     10. Opt-out, privacy, bot-author, and existing-command behavior remain unchanged.
     11. Tests and build pass.
     12. `/event cancel` is available to every member; creators can cancel their own events, and Manage Events can cancel any event. Cancellation marks the row cancelled, posts one public cancellation notice, never edits or deletes the original `#events` record, and is idempotent.
-  - 2026-11-18 status: **complete** — deterministic digest, upcoming meetings/events, every-member manual events with cancellation, public activity replies, 12-hour input/display, and help are implemented, tested and live-verified. 371 tests pass, build is clean, and `0009_events` is recorded in the dev database. Guild command registration is verified; `/digest`, `/upcoming`, `/event add`, `/event cancel`, `/help`, public replies, and 12-hour display passed live acceptance. The 12-hour input/display change, every-member `/event add`, public replies, and `/event cancel` were approved by Khushi on 2026-11-18. P3 is merged and live-verified. ASK-01 and the `/ask` command are restored and merged as of 2026-12-09.
+  - 2026-12-27 status: **complete and deployed** — deterministic digest, upcoming meetings/events, every-member manual events with cancellation, public activity replies, 12-hour input/display, and help are implemented, tested and live-verified. `/digest` now reports GitHub issues created, upcoming meetings/events, and recent GitHub issues; Discord-message/`#decisions` activity counts and the old PR/commit footer were removed on 2026-12-27. 382 tests pass, build is clean, and `0009_events` is recorded in the dev database. Guild command registration is verified; live Discord acceptance passed. P3 is merged and live-verified. ASK-01 and `/ask` are restored, merged and deployed.
 
 ### Meetings
 
@@ -121,12 +122,12 @@ Seven Pluto capabilities belong to the first official release (v1). The 2026-12-
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| INDEX-01 | Phase 1 | Partial — GitHub code in place; App auth live verification and full reindex pending |
+| INDEX-01 | Phase 1 | Partial — GitHub code in place and existing chunks remain in Neon; App auth live verification, host credentials and full reindex pending |
 | INDEX-02 | Phase 2 | Complete — P1 merged and live-verified (PR #9) |
-| INDEX-03 | Phase 1 | Partial — read-only client implemented; Miro token and live verification pending |
-| ASK-01 | Phase 3 | ✅ Restored and merged (2026-12-09) — `/ask` active in `#pluto`; deterministic SQL/GitHub facts plus local Ollama retrieval; 371 tests pass |
-| DIGE-01 | Phase 4 | ✅ Complete and merged (implementation, tests and live acceptance) |
-| MEET-02 | Phase 5 | Pending — L3 |
+| INDEX-03 | Phase 1 | Partial — implemented and live-indexed for approved board `uXjVEBI9cmg=` (11 frame documents from 873 items); read-only GET verified; 6-hour refresh depends on local Ollama tunnel for embeddings |
+| ASK-01 | Phase 3 | ✅ Restored, merged and deployed — `/ask` active in `#pluto`; deterministic SQL/GitHub facts, Ollama Qwen3 embeddings and Cloudflare Workers AI answer generation; 382 tests pass |
+| DIGE-01 | Phase 4 | ✅ Complete, merged and deployed (implementation, tests and live acceptance); `/digest` output simplified 2026-12-27 |
+| MEET-02 | Phase 5 | Implemented, integrated, deployed and test-guild verified; full production announcer acceptance and contract approvals pending |
 | OPTO-01 | Phase 2 | Complete — P1 merged and live-verified (PR #9) |
 | INDEX-04 | — | Deferred (2026-11-17) |
 | MEET-01 | — | Deferred (2026-11-17) |
@@ -144,4 +145,4 @@ Seven Pluto capabilities belong to the first official release (v1). The 2026-12-
 ---
 
 *Requirements defined: 2026-11-12*
-*Last updated: 2026-12-09 — ASK-01 and `/ask` are restored and merged to `main` (PR #23, #24). Deterministic facts answer counts, lists, issues, PRs, commits, branches, contributors and tech stack from SQL/GitHub; prose questions use local Ollama retrieval with no paid model. `tsc --noEmit` is clean and all 371 tests pass. Active v1 is seven requirements: INDEX-01/02/03, DIGE-01, MEET-02, OPTO-01 and ASK-01.*
+*Last updated: 2026-12-27 — Pluto is deployed on HeavenCloud Free (`[hvnclld]pluto`, Node.js 22, weekly manual renewal) with Neon PostgreSQL. Miro read-only indexing is live for the single approved board `uXjVEBI9cmg=` (11 frame documents from 873 items; handwritten ink skipped). `/ask` uses Qwen3 embeddings via `OLLAMA_BASE_URL` and Cloudflare Workers AI `llama-4-scout` answer generation (`ANSWER_PROVIDER=cloudflare`). `/digest` was simplified on 2026-12-27. Build/typecheck pass and 382 tests pass. Active v1 is seven requirements: INDEX-01/02/03, DIGE-01, MEET-02, OPTO-01 and ASK-01. Pending: always-on Ollama VPS, GitHub credentials on the host, credential rotation for exposed secrets, and contract approvals.*

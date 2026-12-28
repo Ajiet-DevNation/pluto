@@ -2,7 +2,7 @@
 
 **Contract:** #8 — Meeting (Automatic Meeting Announcer)
 **Owner:** Likhith proposes; Khushi approves
-**Status:** Drafted 2026-11-17 — revised for MVP scope. This contract describes required behaviour; it does not mean the feature is implemented.
+**Status:** Drafted 2026-11-17 — revised for MVP scope; implementation status updated 2026-12-27. The announcer is implemented, integrated into shared startup/worker code, deployed on HeavenCloud Free (`[hvnclld]pluto`, Node.js 22, weekly manual renewal), and test-guild end-to-end verified (real `#meeting-plans` announcement persisted; pg-boss reminder delivered to `#pluto` without mass mention; late jobs skip delivery and events complete). Migration `0008_meeting_events` is recorded and 382 tests pass. **Contract approval (Khushi) and full production announcer acceptance remain pending.**
 **Consumers:** L3 (announcer implementation), Khushi (shared Discord/worker integration).
 **Sources:** `.planning/PROJECT.md`; `.planning/REQUIREMENTS.md` → MEET-02; `.planning/ROADMAP.md` Phase 5; `.planning/config.json`; `contracts/discord.md`; `contracts/database.md`; `contracts/background-jobs.md`; `contracts/security.md`.
 
@@ -299,4 +299,16 @@ Integration tests:
 
 ---
 
-*Drafted 2026-11-17. Revised for MVP scope (no confirmation, cancel, or reschedule).*
+*Drafted 2026-11-17. Revised for MVP scope (no confirmation, cancel, or reschedule). Status updated 2026-12-27.*
+
+**Not implemented (planned later; do not treat as current):**
+- Simple-English relative-date parsing such as `10:00am on 25th jan`.
+- Posting a meeting summary in `#events`.
+- Removing Event ID / “Added by” from public event records.
+- Removing bold formatting from `/upcoming` item titles/dates.
+
+**Deployment note (2026-12-27):** The live bot runs on HeavenCloud Free with a
+weekly manual renewal requirement. The `/ask` embedding endpoint and Miro refresh
+currently depend on local Ollama through a temporary Cloudflare tunnel; an
+always-on Ollama VPS is pending. GitHub credentials are not configured on the
+host.
