@@ -10,6 +10,7 @@ dotenv.config();
 import { refreshGithubCorpus } from './corpus-refresh';
 import { createSearchRuntimeFromEnv } from './runtime';
 import { EmbeddingDeferredError } from './embedding-errors';
+import { indexConfiguredMiroBoard } from '../miro/indexer';
 
 export async function main(): Promise<void> {
   const runtime = createSearchRuntimeFromEnv();
@@ -32,6 +33,8 @@ export async function main(): Promise<void> {
     db: runtime.db,
     indexer: runtime.indexer,
   });
+  runtime.indexer.beginEmbeddingRun();
+  const miro = await indexConfiguredMiroBoard(runtime.indexer);
 
   console.log(
     `Search reindex complete: ${github.sources.repositories} eligible public repositories, ` +
@@ -39,6 +42,7 @@ export async function main(): Promise<void> {
       `${github.sources.repositoryFiles} repository files, ${github.sources.contributors} contributors, ` +
       `${github.sources.pullRequests} PRs, ${github.sources.commits} commits, ` +
       `${discordRecords.length} Discord records; ` +
+      `${miro ? `${miro.documentsIndexed} Miro documents from board ${miro.boardId}; ` : ''}` +
       `${github.repositoriesPruned} out-of-scope repositories removed`,
   );
 }

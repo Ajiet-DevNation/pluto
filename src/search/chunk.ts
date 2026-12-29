@@ -15,6 +15,7 @@ import type {
   IndexGitHubFile,
   IndexGitHubPullRequest,
   IndexGitHubReadme,
+  IndexMiroDocument,
   SearchChunkInput,
 } from './types';
 
@@ -209,4 +210,14 @@ export function buildGithubContributorChunks(
       `Contributions: ${contributor.contributions}`,
     ].join('\n'),
   );
+}
+
+export function buildMiroChunks(document: IndexMiroDocument): SearchChunkInput[] {
+  return chunkText(document.content).map((text, chunkIndex) => ({
+    sourceType: 'miro' as const,
+    sourceId: document.sourceId,
+    chunkIndex,
+    sourceUrl: document.sourceUrl,
+    content: text,
+  }));
 }

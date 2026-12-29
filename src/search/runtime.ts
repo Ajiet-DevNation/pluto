@@ -29,6 +29,7 @@ import { AskService, repositoryScopesFromQuestion } from './ask';
 import { DeterministicFacts } from './facts';
 import { SearchBackedDiscordStore, SearchIndexer } from './indexer';
 import { OllamaAnswerGenerator, OllamaEmbeddingClient } from './ollama';
+import { CloudflareAnswerGenerator } from './cloudflare';
 import { PostgresSearchStore } from './postgres';
 import { DEFAULT_RERANKER_URL, HttpReranker } from './reranker';
 import { RetrievalService } from './retrieval';
@@ -87,12 +88,24 @@ export function createSearchRuntimeFromEnv(
     timeoutMs: positiveInteger(env.EMBEDDING_INDEX_TIMEOUT_MS, 120_000),
     queryTimeoutMs: positiveInteger(env.EMBEDDING_TIMEOUT_MS, 3_000),
   });
-  const generator = new OllamaAnswerGenerator({
-    baseUrl: ollamaUrl,
-    model: env.OLLAMA_CHAT_MODEL,
-    timeoutMs: positiveInteger(env.OLLAMA_CHAT_TIMEOUT_MS, 4_500),
-    maxTokens: positiveInteger(env.OLLAMA_CHAT_MAX_TOKENS, 120),
-  });
+  const answerProvider = (env.ANSWER_PROVIDER?.trim().toLowerCase() || 'ollama');
+  if (answerProvider !== 'ollama' && answerProvider !== 'cloudflare') {
+    throw new Error(`Unsupported ANSWER_PROVIDER: ${answerProvider}`);
+  }
+  const generator = answerProvider === 'cloudflare'
+    ? new CloudflareAnswerGenerator({
+        accountId: env.CLOUDFLARE_ACCOUNT_ID ?? '',
+        token: env.CLOUDFLARE_AI_TOKEN ?? '',
+        model: env.CLOUDFLARE_ANSWER_MODEL,
+        timeoutMs: positiveInteger(env.CLOUDFLARE_ANSWER_TIMEOUT_MS, 20_000),
+        maxTokens: positiveInteger(env.OLLAMA_CHAT_MAX_TOKENS, 120),
+      })
+    : new OllamaAnswerGenerator({
+        baseUrl: ollamaUrl,
+        model: env.OLLAMA_CHAT_MODEL,
+        timeoutMs: positiveInteger(env.OLLAMA_CHAT_TIMEOUT_MS, 4_500),
+        maxTokens: positiveInteger(env.OLLAMA_CHAT_MAX_TOKENS, 120),
+      });
   const rerankerUrl = env.RERANKER_URL === undefined
     ? DEFAULT_RERANKER_URL
     : env.RERANKER_URL.trim();

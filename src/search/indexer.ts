@@ -18,6 +18,7 @@ import {
   buildGithubContributorChunks,
   buildGithubFileChunks,
   buildGithubIssueChunks,
+  buildMiroChunks,
   buildGithubPullRequestChunks,
   buildGithubReadmeChunks,
 } from './chunk';
@@ -31,6 +32,7 @@ import type {
   IndexGitHubIssue,
   IndexGitHubPullRequest,
   IndexGitHubReadme,
+  IndexMiroDocument,
   SearchChunkInput,
   SearchStore,
   SourceIndexer,
@@ -127,6 +129,28 @@ export class SearchIndexer implements SourceIndexer {
 
   async indexGitHubContributor(contributor: IndexGitHubContributor): Promise<void> {
     await this.upsertEmbedded(buildGithubContributorChunks(contributor));
+  }
+
+  async indexMiroDocuments(
+    boardId: string,
+    documents: readonly IndexMiroDocument[],
+  ): Promise<void> {
+    if (!boardId.trim()) throw new Error('Miro board ID must not be empty');
+    const boardPrefix = `${boardId}:`;
+    const indexedDocuments = documents.map((document) => {
+      if (!document.sourceId.startsWith(boardPrefix)) {
+        throw new Error(`Miro source ${document.sourceId} is outside board ${boardId}`);
+      }
+      return { sourceId: document.sourceId, chunks: buildMiroChunks(document) };
+    });
+
+    await this.upsertEmbedded(indexedDocuments.flatMap(({ chunks }) => chunks));
+    await this.searchStore.reconcileMiroBoard?.(
+      boardId,
+      indexedDocuments
+        .map(({ sourceId, chunks }) => ({ sourceId, chunkCount: chunks.length }))
+        .filter((source) => source.chunkCount > 0),
+    );
   }
 
   private async upsertEmbedded(chunks: SearchChunkInput[]): Promise<void> {

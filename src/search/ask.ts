@@ -275,6 +275,7 @@ export const MAX_ANSWER_SOURCES_REPOSITORY_LIST = 6;
 /** Upper bound for a comparison; beyond this the prompt discloses omissions. */
 export const MAX_REPOSITORY_LIST_SOURCES = 12;
 const MAX_CHUNKS_PER_SOURCE = 2;
+const MAX_MIRO_CHUNKS_PER_SOURCE = 5;
 
 export const CONTRIBUTOR_SCOPE_MESSAGE =
   'Please include the repository as owner/repo so I can look up its contributors.';
@@ -524,7 +525,10 @@ export function selectAnswerChunks(
 
     const sourceCount = sourceCounts.get(chunk.sourceUrl) ?? 0;
     if (sourceCount === 0 && sourceCounts.size >= maxSources) return false;
-    if (sourceCount >= MAX_CHUNKS_PER_SOURCE) return false;
+    const maxChunksForSource = chunk.sourceType === 'miro'
+      ? MAX_MIRO_CHUNKS_PER_SOURCE
+      : MAX_CHUNKS_PER_SOURCE;
+    if (sourceCount >= maxChunksForSource) return false;
 
     selected.push(chunk);
     sourceCounts.set(chunk.sourceUrl, sourceCount + 1);
@@ -537,6 +541,18 @@ export function selectAnswerChunks(
       if (selected.length >= maxChunks) break;
       tryAdd(chunk, true);
     }
+  }
+  // Prefer a coherent set of matching Miro frame notes over unrelated
+  // repository boilerplate when the board is evidence for the question.
+  // Template frames are placeholders; use them only after concrete frames.
+  const miroCandidates = candidates.filter((chunk) => chunk.sourceType === 'miro');
+  const preferredMiro = [
+    ...miroCandidates.filter((chunk) => !/\btemplate\b/i.test(chunk.content)),
+    ...miroCandidates.filter((chunk) => /\btemplate\b/i.test(chunk.content)),
+  ];
+  for (const chunk of preferredMiro) {
+    if (selected.length >= maxChunks) break;
+    tryAdd(chunk, false);
   }
   for (const chunk of candidates) {
     if (selected.length >= maxChunks) break;
@@ -706,9 +722,35 @@ export function limitAnswerLength(
   maxSentences = MAX_ANSWER_SENTENCES,
   maxWords = MAX_ANSWER_WORDS,
 ): string {
-  const normalized = answer.trim().replace(/\s+/g, ' ');
-  if (!normalized) return '';
+  const trimmed = answer.trim();
+  if (!trimmed) return '';
 
+  const lines = trimmed.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  if (lines.some((line) => /^(?:[-*•])\s+/.test(line))) {
+    const formatted: string[] = [];
+    let wordsUsed = 0;
+    for (const line of lines) {
+      if (wordsUsed >= maxWords) break;
+      const isBullet = /^(?:[-*•])\s+/.test(line);
+      const body = (isBullet ? line.replace(/^(?:[-*•])\s+/, '') : line)
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!body) continue;
+      const words = body.split(/\s+/).filter(Boolean);
+      const remaining = maxWords - wordsUsed;
+      const taken = words.slice(0, remaining);
+      let rendered = taken.join(' ');
+      if (taken.length < words.length) {
+        rendered = `${rendered.replace(/[,;:]$/, '')}…`;
+      }
+      formatted.push(`${isBullet ? '• ' : ''}${rendered}`);
+      wordsUsed += taken.length;
+      if (taken.length < words.length) break;
+    }
+    return formatted.join('\n');
+  }
+
+  const normalized = trimmed.replace(/\s+/g, ' ');
   const sentences = normalized.split(/(?<=[.!?])\s+/).filter(Boolean);
   let limited = sentences.slice(0, maxSentences).join(' ');
   const words = limited.split(/\s+/);
@@ -727,10 +769,49 @@ export function renderAnswer(answer: string, _sources: readonly AskSource[] = []
  * The excerpts are copied from retrieved chunks, so the answer stays
  * evidence-only even though no model produced prose.
  */
+function cleanMiroNote(line: string): string {
+  return stripUrls(
+    line
+      .replace(/^-\s*/, '')
+      .replace(/^(?:\(?[ivxlcdm]{1,6}[.)]|\(?\d+[.)])\s+/i, '')
+      .replace(/^(?:→|⇒|->)\s*/, '')
+      .replace(/[`*_]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim(),
+  ).replace(/^([a-z])/, (_match, letter: string) => letter.toUpperCase());
+}
+
+function buildMiroEvidenceFallback(content: string): string | null {
+  const lines = content.split(/\r?\n/).map((line) => line.trim());
+  const frameLine = lines.find((line) => /^Frame:\s*/i.test(line));
+  const itemTypeLine = lines.find((line) => /^Item type:\s*/i.test(line));
+  const titleLine = lines.find((line) => /^Title:\s*/i.test(line));
+  const frameTitle = frameLine
+    ? stripUrls(frameLine.replace(/^Frame:\s*/i, '')).replace(/[`*_]/g, '').trim()
+    : itemTypeLine && /^frame$/i.test(itemTypeLine.replace(/^Item type:\s*/i, '')) && titleLine
+      ? stripUrls(titleLine.replace(/^Title:\s*/i, '')).replace(/[`*_]/g, '').trim()
+      : '';
+  const notes = lines
+    .filter((line) => /^-\s+/.test(line))
+    .map(cleanMiroNote)
+    .filter(Boolean);
+  if (!frameTitle && notes.length === 0) {
+    return null;
+  }
+  const formatted: string[] = [];
+  if (frameTitle) formatted.push(`**${frameTitle}**`);
+  for (const note of notes) formatted.push(`• ${note}`);
+  return formatted.join('\n');
+}
+
 export function buildEvidenceFallback(
   chunks: readonly ScoredSearchChunk[],
 ): string | null {
   for (const chunk of chunks) {
+    if (chunk.sourceType === 'miro') {
+      const miroFallback = buildMiroEvidenceFallback(chunk.content);
+      if (miroFallback) return miroFallback;
+    }
     const text = stripUrls(
       chunk.content
         .split(/\r?\n/)

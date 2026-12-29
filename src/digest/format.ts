@@ -17,9 +17,6 @@ import { DIGEST_UPCOMING_LIMIT } from './service';
 
 const RECENT_ISSUE_LIMIT = 5;
 
-export const DIGEST_FOOTER =
-  'Pull requests and commits are not reported because reliable occurrence dates are not stored.';
-
 function issueLine(
   repositoryFullName: string,
   number: number,
@@ -39,22 +36,7 @@ export function formatDigest(report: DigestReport): string {
     '**Activity**',
   ];
 
-  const windowIsEmpty =
-    report.githubIssueCount === 0 &&
-    report.discordMessageCount === 0 &&
-    report.decisionsMessageCount === 0;
-
-  if (windowIsEmpty) {
-    lines.push(
-      'No indexed GitHub issues, Discord messages, or #decisions messages were recorded in this period.',
-    );
-  } else {
-    lines.push(`• **GitHub issues created:** ${report.githubIssueCount}`);
-    lines.push(`• **Discord messages indexed:** ${report.discordMessageCount}`);
-    lines.push(`• **#decisions:** ${report.decisionsMessageCount}`);
-  }
-
-  lines.push('', `*${DIGEST_FOOTER}*`);
+  lines.push(`• **GitHub issues created:** ${report.githubIssueCount}`);
 
   if (report.upcomingMeetingCount === 0) {
     lines.push('', '**Upcoming meetings:** none');
