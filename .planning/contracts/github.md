@@ -2,9 +2,9 @@
 
 **Contract:** #4 — GitHub access and source indexing
 **Owner:** Khushi
-**Status:** Draft for review as part of the P2 indexing fix; updated 2026-12-27 with deployed-host status
+**Status:** Draft for review as part of the P2 indexing fix; updated 2026-12-29 with deployed-host status
 **Applies to:** K1, L1, P2, L3, and GitHub-backed search
-**Current deployment note (2026-12-27):** GitHub indexing code and migrations are in place and existing GitHub chunks (~8,433) remain in Neon. GitHub credentials are **not configured on the HeavenCloud host**, so scheduled GitHub indexing logs a missing-credentials warning and fails until configured. The read-only PAT remains available locally; App install/live verification is still pending.
+**Current deployment note (2026-12-29):** GitHub indexing code and migrations are in place and existing GitHub chunks (~8,433) remain in Neon. GitHub credentials are **configured on the HeavenCloud host** using the read-only fine-grained PAT (`GITHUB_AUTH_MODE=pat`), so scheduled host GitHub indexing no longer fails with missing-credentials errors. GitHub App install/live verification and a full public-corpus reindex remain pending.
 
 ## Authentication
 

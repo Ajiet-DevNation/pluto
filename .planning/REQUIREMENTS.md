@@ -122,7 +122,7 @@ Seven Pluto capabilities belong to the first official release (v1). The 2026-12-
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| INDEX-01 | Phase 1 | Partial — GitHub code in place and existing chunks remain in Neon; App auth live verification, host credentials and full reindex pending |
+| INDEX-01 | Phase 1 | Partial — GitHub code in place, existing chunks remain in Neon, and host indexing uses the configured read-only PAT; App auth live verification and full reindex pending |
 | INDEX-02 | Phase 2 | Complete — P1 merged and live-verified (PR #9) |
 | INDEX-03 | Phase 1 | Partial — implemented and live-indexed for approved board `uXjVEBI9cmg=` (11 frame documents from 873 items); read-only GET verified; 6-hour refresh depends on local Ollama tunnel for embeddings |
 | ASK-01 | Phase 3 | ✅ Restored, merged and deployed — `/ask` active in `#pluto`; deterministic SQL/GitHub facts, Ollama Qwen3 embeddings and Cloudflare Workers AI answer generation; 382 tests pass |
@@ -145,4 +145,4 @@ Seven Pluto capabilities belong to the first official release (v1). The 2026-12-
 ---
 
 *Requirements defined: 2026-11-12*
-*Last updated: 2026-12-27 — Pluto is deployed on HeavenCloud Free (`[hvnclld]pluto`, Node.js 22, weekly manual renewal) with Neon PostgreSQL. Miro read-only indexing is live for the single approved board `uXjVEBI9cmg=` (11 frame documents from 873 items; handwritten ink skipped). `/ask` uses Qwen3 embeddings via `OLLAMA_BASE_URL` and Cloudflare Workers AI `llama-4-scout` answer generation (`ANSWER_PROVIDER=cloudflare`). `/digest` was simplified on 2026-12-27. Build/typecheck pass and 382 tests pass. Active v1 is seven requirements: INDEX-01/02/03, DIGE-01, MEET-02, OPTO-01 and ASK-01. Pending: always-on Ollama VPS, GitHub credentials on the host, credential rotation for exposed secrets, and contract approvals.*
+*Last updated: 2026-12-29 — GitHub credentials are configured on the HeavenCloud host using the read-only fine-grained PAT (`GITHUB_AUTH_MODE=pat`), resolving the missing-credentials failure for scheduled GitHub indexing; GitHub App live verification and a full public-corpus reindex remain pending. Pluto is deployed on HeavenCloud Free (`[hvnclld]pluto`, Node.js 22, weekly manual renewal) with Neon PostgreSQL. Miro read-only indexing is live for the single approved board `uXjVEBI9cmg=` (11 frame documents from 873 items; handwritten ink skipped). `/ask` uses Qwen3 embeddings via `OLLAMA_BASE_URL` and Cloudflare Workers AI `llama-4-scout` answer generation (`ANSWER_PROVIDER=cloudflare`). `/digest` was simplified on 2026-12-27. Build/typecheck pass and 382 tests pass. Active v1 is seven requirements: INDEX-01/02/03, DIGE-01, MEET-02, OPTO-01 and ASK-01. Pending: always-on Ollama VPS, credential rotation for exposed secrets, and contract approvals.*

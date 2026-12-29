@@ -117,8 +117,10 @@ worked around with name-only pruning.
   this document.
 - Database-owner approval is required before any implementation or write.
 
-**Current status (2026-12-27):** Still proposed and unimplemented. No pruning has
-been executed. Pluto is deployed on HeavenCloud Free (`[hvnclld]pluto`); GitHub
-credentials are not configured on the host, so scheduled GitHub indexing currently
-warns/fails while the existing ~8,433 GitHub chunks, ~77 Discord chunks and 11 Miro
-frame documents remain in Neon.
+**Current status (updated 2026-12-29):** Still proposed and unimplemented. No
+pruning has been executed. Pluto is deployed on HeavenCloud Free (`[hvnclld]pluto`);
+GitHub credentials are configured on the host using the read-only fine-grained PAT
+(`GITHUB_AUTH_MODE=pat`), so scheduled GitHub indexing no longer fails with
+missing-credentials errors. GitHub App live verification and a full public-corpus
+reindex remain pending; the existing ~8,433 GitHub chunks, ~77 Discord chunks and
+11 Miro frame documents remain in Neon.

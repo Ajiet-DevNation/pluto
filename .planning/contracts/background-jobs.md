@@ -33,11 +33,13 @@ registered and test-guild reminder delivery was verified. Miro board refresh
 (`reconcileMiroBoard`) runs at startup and on a 6-hour interval for the single
 approved board `uXjVEBI9cmg=`, using the existing `search_chunks` table. Startup
 now continues if Discord sync fails; failures are logged rather than crashing the
-whole process. On the host, GitHub credentials are not configured, so scheduled
-GitHub indexing logs a missing-credentials warning and fails while existing
-GitHub chunks remain in Neon. Miro refresh and `/ask` embedding calls currently
-depend on local Ollama reached through a temporary Cloudflare tunnel; an
-always-on Ollama VPS is pending.
+whole process. GitHub credentials are configured on the host via the read-only
+fine-grained PAT (`GITHUB_AUTH_MODE=pat`), so scheduled host GitHub indexing no
+longer fails with missing-credentials errors; GitHub App live verification and a
+full public-corpus reindex remain pending, and existing GitHub chunks remain in
+Neon. Miro refresh and `/ask` embedding calls currently depend on local Ollama
+reached through a temporary Cloudflare tunnel; an always-on Ollama VPS is
+pending.
 
 ## Queues
 
@@ -195,4 +197,4 @@ Discord delivery.
 
 ---
 
-*Last updated: 2026-12-27 — recorded live HeavenCloud deployment, Miro startup/6-hour refresh for the single approved board (no separate queue or vector store), registered meeting-reminder worker, startup resilience when Discord sync fails, and current missing GitHub credentials on the host.*
+*Last updated: 2026-12-29 — recorded live HeavenCloud deployment, Miro startup/6-hour refresh for the single approved board (no separate queue or vector store), registered meeting-reminder worker, startup resilience when Discord sync fails, and host GitHub PAT configuration (scheduled indexing no longer fails with missing credentials; App verification/full reindex pending).*
