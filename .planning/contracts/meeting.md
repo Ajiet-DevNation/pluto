@@ -307,8 +307,10 @@ Integration tests:
 - Removing Event ID / “Added by” from public event records.
 - Removing bold formatting from `/upcoming` item titles/dates.
 
-**Deployment note (2026-12-27):** The live bot runs on HeavenCloud Free with a
-weekly manual renewal requirement. The `/ask` embedding endpoint and Miro refresh
-currently depend on local Ollama through a temporary Cloudflare tunnel; an
-always-on Ollama VPS is pending. GitHub credentials are not configured on the
-host.
+**Deployment note (updated 2026-12-29):** The live bot runs on HeavenCloud Free
+with a weekly manual renewal requirement. The `/ask` embedding endpoint and Miro
+refresh currently depend on local Ollama through a temporary Cloudflare tunnel; an
+always-on Ollama VPS is pending. GitHub credentials are configured on the host
+via the read-only fine-grained PAT (`GITHUB_AUTH_MODE=pat`), so scheduled GitHub
+indexing no longer fails with missing-credentials errors; GitHub App live
+verification and a full public-corpus reindex remain pending.

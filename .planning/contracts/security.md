@@ -111,7 +111,7 @@ Standard no-evidence message:
 | Item | Status |
 |------|--------|
 | Miro access | **resolved/live-verified (2026-12-27)** — read-only GET against the single approved board `uXjVEBI9cmg=`; 873 items, 11 frame documents in Neon; handwritten ink not OCR'd. |
-| GitHub App | `pending` — requires Ajiet-DevNation org owner. Interim read-only fine-grained PAT available locally, but GitHub credentials are not configured on the HeavenCloud host, so scheduled GitHub indexing warns/fails while existing chunks remain in Neon. |
+| GitHub App | `pending` — requires Ajiet-DevNation org owner. The read-only fine-grained PAT is configured on the HeavenCloud host (`GITHUB_AUTH_MODE=pat`), so scheduled GitHub indexing no longer fails with missing-credentials errors; GitHub App live verification and full public-corpus reindex remain pending, and existing chunks remain in Neon. |
 | Deployment | HeavenCloud Free Node.js 22 `[hvnclld]pluto` (356 MB RAM, 20% CPU, 715 MB disk, Ashburn); weekly manual `!server renew` required. `/ask` embeddings and Miro refresh currently use local Ollama via a temporary Cloudflare tunnel. |
 | Exposed credentials | Earlier screenshots exposed real Discord, Neon, Miro and tunnel credentials; rotate them and never document secret values. |
 | Discord indexing method (webhooks vs polling) | **resolved** — discord.js gateway `MessageCreate` + one startup backfill per allowlisted channel; no webhooks (`contracts/discord.md`). |
