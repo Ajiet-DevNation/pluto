@@ -17,6 +17,7 @@ import { buildFullTextQuery } from './query';
 import {
   SEARCH_SOURCE_TYPES,
   type ChunkIdentity,
+  type MiroSourceChunkCount,
   type ScoredSearchChunk,
   type SearchChunkInput,
   type SearchSourceType,
@@ -206,14 +207,26 @@ export class PostgresSearchStore implements SearchStore {
     const unchanged = new Set<string>();
     for (let start = 0; start < identities.length; start += 500) {
       const batch = identities.slice(start, start + 500);
+      const identityRows = batch.map((identity) => ({
+        source_type: identity.sourceType,
+        source_id: identity.sourceId,
+        chunk_index: identity.chunkIndex,
+        content_hash: identity.contentHash,
+      }));
       const rows = await this.db.execute(sql`
-        SELECT source_type, source_id, chunk_index, content_hash
-        FROM search_chunks
-        WHERE embedding IS NOT NULL
-          AND (source_type, source_id, chunk_index::text, content_hash) IN (${sql.join(
-          batch.map((identity) => sql`(${identity.sourceType}, ${identity.sourceId}, ${String(identity.chunkIndex)}, ${identity.contentHash})`),
-          sql`, `,
-        )})
+        WITH identities AS (
+          SELECT source_type, source_id, chunk_index, content_hash
+          FROM jsonb_to_recordset(${JSON.stringify(identityRows)}::jsonb)
+            AS i(source_type text, source_id text, chunk_index integer, content_hash text)
+        )
+        SELECT sc.source_type, sc.source_id, sc.chunk_index, sc.content_hash
+        FROM search_chunks sc
+        JOIN identities i
+          ON sc.source_type = i.source_type
+          AND sc.source_id = i.source_id
+          AND sc.chunk_index = i.chunk_index
+          AND sc.content_hash = i.content_hash
+        WHERE sc.embedding IS NOT NULL
       `);
       for (const row of rowsOf(rows)) {
         unchanged.add(`${row.source_type}:${row.source_id}:${row.chunk_index}:${row.content_hash}`);
@@ -580,6 +593,35 @@ export class PostgresSearchStore implements SearchStore {
         ),
       )
       .returning({ id: searchChunks.id });
+    return rows.length;
+  }
+
+  async reconcileMiroBoard(
+    boardId: string,
+    activeSources: readonly MiroSourceChunkCount[],
+  ): Promise<number> {
+    const prefix = `${boardId}:`;
+    const activeRows = activeSources.map((source) => ({
+      source_id: source.sourceId,
+      chunk_count: source.chunkCount,
+    }));
+    const rows = rowsOf(await this.db.execute(sql`
+      WITH active_sources AS (
+        SELECT source_id, chunk_count
+        FROM jsonb_to_recordset(${JSON.stringify(activeRows)}::jsonb)
+          AS active(source_id text, chunk_count integer)
+      )
+      DELETE FROM search_chunks AS stored
+      WHERE stored.source_type = 'miro'
+        AND left(stored.source_id, ${prefix.length}) = ${prefix}
+        AND NOT EXISTS (
+          SELECT 1
+          FROM active_sources AS active
+          WHERE active.source_id = stored.source_id
+            AND stored.chunk_index < active.chunk_count
+        )
+      RETURNING stored.id
+    `));
     return rows.length;
   }
 }

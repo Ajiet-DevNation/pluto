@@ -165,6 +165,70 @@ test('generated answers are limited to three sentences and 60 words', () => {
   assert.ok(answer.split(/(?<=[.!?])\s+/).length <= 3);
 });
 
+test('generated bullet answers keep line breaks and bullet formatting', () => {
+  const answer = renderAnswer([
+    '- Workshops happen in the first two weeks of next semester',
+    '- Planned workshops: GitHub/Git, MCP/CLI Tools, Docker and Kubernetes',
+    '- All workshops run concurrently',
+  ].join('\n'));
+
+  assert.equal(
+    answer,
+    '• Workshops happen in the first two weeks of next semester\n' +
+      '• Planned workshops: GitHub/Git, MCP/CLI Tools, Docker and Kubernetes\n' +
+      '• All workshops run concurrently',
+  );
+});
+
+test('Miro fallback formats a frame heading and bulleted notes without metadata', () => {
+  const fallback = buildEvidenceFallback([{
+    ...CHUNK,
+    sourceType: 'miro',
+    sourceId: 'board-1:frame:frame-1',
+    sourceUrl: 'https://miro.com/app/board/board-1/',
+    content: [
+      'Board: DevNation',
+      '',
+      'Frame: Parallel Workshops',
+      '',
+      'Notes:',
+      '- i) Cache ⇒ Twaha, Iffah, Jiya',
+      '- ii) MCPs ⇒ Anirudh, Khushi',
+      '- iii) Data Science ⇒ Muaz',
+    ].join('\n'),
+  }]);
+
+  assert.equal(
+    fallback,
+    '**Parallel Workshops**\n' +
+      '• Cache ⇒ Twaha, Iffah, Jiya\n' +
+      '• MCPs ⇒ Anirudh, Khushi\n' +
+      '• Data Science ⇒ Muaz',
+  );
+});
+
+test('Miro fallback normalizes leading arrows and keeps each note on its own line', () => {
+  const fallback = buildEvidenceFallback([{
+    ...CHUNK,
+    sourceType: 'miro',
+    sourceId: 'board-1:frame:frame-2',
+    sourceUrl: 'https://miro.com/app/board/board-1/',
+    content: [
+      'Board: DevNation',
+      'Frame: 2) Capture The Flag 2.0',
+      'Notes:',
+      '- → inauguration',
+      '- Round 1',
+      '- ⇒ Bonus Round',
+    ].join('\n'),
+  }]);
+
+  assert.equal(
+    fallback,
+    '**2) Capture The Flag 2.0**\n• Inauguration\n• Round 1\n• Bonus Round',
+  );
+});
+
 test('timeout fallback uses a short source excerpt instead of dumping chunks', () => {
   const fallback = buildEvidenceFallback([{
     ...CHUNK,

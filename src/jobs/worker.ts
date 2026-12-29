@@ -8,12 +8,15 @@ import { createDb } from '../db/index.js';
 import { refreshGithubCorpus } from '../search/corpus-refresh.js';
 import { EmbeddingDeferredError } from '../search/embedding-errors.js';
 import { MEETING_REMINDER_QUEUE } from '../meetings/scheduling.js';
+import { indexConfiguredMiroBoard } from '../miro/indexer.js';
 
 const GITHUB_ISSUES_QUEUE = 'index-github-issues';
 const TRANSCRIPT_INDEX_QUEUE = 'index-transcript';
 const SCHEDULE_INTERVAL_MS = 30 * 60 * 1000; // 30 minutes
 const CORPUS_REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6 hours: whole public corpus
+const MIRO_REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000;
 let isRefreshingCorpus = false;
+let isRefreshingMiro = false;
 
 // Singleton locks: prevents overlapping runs within this process.
 let isIndexingGitHubIssues = false;
@@ -51,6 +54,13 @@ export async function startBackgroundJobs(
     setInterval(() => {
       void runCorpusRefreshJob(connectionString, searchIndexer);
     }, CORPUS_REFRESH_INTERVAL_MS);
+
+    if (process.env.MIRO_ACCESS_TOKEN?.trim() || process.env.MIRO_BOARD_ID?.trim()) {
+      void runMiroBoardRefreshJob(searchIndexer);
+      setInterval(() => {
+        void runMiroBoardRefreshJob(searchIndexer);
+      }, MIRO_REFRESH_INTERVAL_MS);
+    }
   }
 
   // The pg-boss handle is returned so startup can register feature-owned
@@ -69,6 +79,32 @@ export async function ensureMeetingReminderQueue(boss: PgBoss): Promise<void> {
     retryLimit: 3,
     retryBackoff: true,
   });
+}
+
+async function runMiroBoardRefreshJob(indexer: SourceIndexer): Promise<void> {
+  if (isRefreshingMiro) {
+    console.log('Miro board indexing already running, skipping (singleton).');
+    return;
+  }
+  isRefreshingMiro = true;
+  try {
+    indexer.beginEmbeddingRun?.();
+    const result = await indexConfiguredMiroBoard(indexer);
+    if (result) {
+      console.log(
+        `Miro board refresh: ${result.itemsRead} items, ${result.connectorsRead} connectors, ` +
+          `${result.documentsIndexed} searchable documents from board ${result.boardId}`,
+      );
+    }
+  } catch (error) {
+    if (error instanceof EmbeddingDeferredError) {
+      console.warn(`Miro indexing paused (${error.reason}); resumes after ${error.resumeAt.toISOString()}.`);
+    } else {
+      console.error('Miro board indexing failed:', error);
+    }
+  } finally {
+    isRefreshingMiro = false;
+  }
 }
 
 async function runCorpusRefreshJob(

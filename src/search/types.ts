@@ -51,6 +51,11 @@ export interface SearchStore {
   deferEmbeddingUntil?(resumeAt: Date): Promise<void>;
   /** Remove every indexed chunk for a Discord author. Returns rows affected. */
   deleteDiscordAuthor(authorId: string): Promise<number>;
+  /** Remove deleted/obsolete chunks after a complete Miro board sync. */
+  reconcileMiroBoard?(
+    boardId: string,
+    activeSources: readonly MiroSourceChunkCount[],
+  ): Promise<number>;
   /** Look up chunks for source ids named explicitly by the question. */
   findBySourceIds?(sourceIds: readonly string[]): Promise<ScoredSearchChunk[]>;
   /** Vector nearest-neighbour search. */
@@ -157,6 +162,12 @@ export interface IndexGitHubContributor {
   sourceUrl: string;
 }
 
+export interface IndexMiroDocument {
+  sourceId: string;
+  sourceUrl: string;
+  content: string;
+}
+
 export interface SourceIndexer {
   beginEmbeddingRun?(): void;
   indexDiscordRecords(
@@ -170,4 +181,13 @@ export interface SourceIndexer {
   indexGitHubFile(file: IndexGitHubFile): Promise<void>;
   indexGitHubFiles(files: readonly IndexGitHubFile[]): Promise<void>;
   indexGitHubContributor(contributor: IndexGitHubContributor): Promise<void>;
+  indexMiroDocuments(
+    boardId: string,
+    documents: readonly IndexMiroDocument[],
+  ): Promise<void>;
+}
+
+export interface MiroSourceChunkCount {
+  sourceId: string;
+  chunkCount: number;
 }

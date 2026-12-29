@@ -38,15 +38,30 @@ export interface MiroItem {
   id: string;
   type: string;
   boardId: string;
+  data: Record<string, unknown>;
+  parentId: string | null;
+}
+
+export interface MiroConnector {
+  id: string;
+  startItemId: string | null;
+  endItemId: string | null;
+  captions: string[];
 }
 
 export interface MiroReader {
   listBoards(): Promise<MiroBoard[]>;
   getBoard(boardId: string): Promise<MiroBoard>;
   listBoardItems(boardId: string): Promise<MiroItem[]>;
+  listBoardConnectors(boardId: string): Promise<MiroConnector[]>;
 }
 
-export const MIRO_READ_METHODS = ['listBoards', 'getBoard', 'listBoardItems'] as const;
+export const MIRO_READ_METHODS = [
+  'listBoards',
+  'getBoard',
+  'listBoardItems',
+  'listBoardConnectors',
+] as const;
 
 export interface MiroReaderOptions {
   token: string;
@@ -65,15 +80,21 @@ interface RawBoard {
 
 interface RawBoardList {
   data?: RawBoard[];
+  total?: number;
 }
 
 interface RawItem {
   id: string;
   type: string;
+  data?: Record<string, unknown>;
+  parent?: { id?: string } | null;
 }
 
-interface RawItemList {
-  data?: RawItem[];
+interface RawConnector {
+  id: string;
+  startItem?: { id?: string } | null;
+  endItem?: { id?: string } | null;
+  captions?: Array<{ content?: string }>;
 }
 
 function toBoard(raw: RawBoard): MiroBoard {
@@ -101,6 +122,27 @@ export function createMiroReader(options: MiroReaderOptions): MiroReader {
   const doFetch = options.fetchImpl ?? fetch;
   const userAgent = options.userAgent ?? 'pluto-readonly';
 
+  async function getAllPages<T>(path: string): Promise<T[]> {
+    const results: T[] = [];
+    let cursor: string | undefined;
+    const seenCursors = new Set<string>();
+    do {
+      const query = new URLSearchParams({ limit: '50' });
+      if (cursor) query.set('cursor', cursor);
+      const page = await getJson<{ data?: T[]; cursor?: string }>(
+        `${path}?${query.toString()}`,
+      );
+      results.push(...(page.data ?? []));
+      const nextCursor = page.cursor || undefined;
+      if (nextCursor && seenCursors.has(nextCursor)) {
+        throw new MiroReadError(`Miro pagination repeated a cursor for ${path}`);
+      }
+      if (nextCursor) seenCursors.add(nextCursor);
+      cursor = nextCursor;
+    } while (cursor);
+    return results;
+  }
+
   /**
    * The only outbound call in this module. Method is fixed to GET.
    */
@@ -126,8 +168,19 @@ export function createMiroReader(options: MiroReaderOptions): MiroReader {
 
   const reader: MiroReader = {
     async listBoards(): Promise<MiroBoard[]> {
-      const raw = await getJson<RawBoardList>('/v2/boards?limit=50');
-      return (raw.data ?? []).map(toBoard);
+      const boards: RawBoard[] = [];
+      let offset = 0;
+      let total: number | undefined;
+      while (total === undefined || offset < total) {
+        const query = new URLSearchParams({ limit: '50', offset: String(offset) });
+        const page = await getJson<RawBoardList>(`/v2/boards?${query.toString()}`);
+        const data = page.data ?? [];
+        boards.push(...data);
+        offset += data.length;
+        total = page.total;
+        if (data.length < 50) break;
+      }
+      return boards.map(toBoard);
     },
 
     async getBoard(boardId: string): Promise<MiroBoard> {
@@ -136,12 +189,27 @@ export function createMiroReader(options: MiroReaderOptions): MiroReader {
     },
 
     async listBoardItems(boardId: string): Promise<MiroItem[]> {
-      const path = `/v2/boards/${encodeSegment(boardId, 'boardId')}/items?limit=50`;
-      const raw = await getJson<RawItemList>(path);
-      return (raw.data ?? []).map((item) => ({
+      const path = `/v2/boards/${encodeSegment(boardId, 'boardId')}/items`;
+      const raw = await getAllPages<RawItem>(path);
+      return raw.map((item) => ({
         id: item.id,
         type: item.type,
         boardId,
+        data: item.data ?? {},
+        parentId: item.parent?.id ?? null,
+      }));
+    },
+
+    async listBoardConnectors(boardId: string): Promise<MiroConnector[]> {
+      const path = `/v2/boards/${encodeSegment(boardId, 'boardId')}/connectors`;
+      const raw = await getAllPages<RawConnector>(path);
+      return raw.map((connector) => ({
+        id: connector.id,
+        startItemId: connector.startItem?.id ?? null,
+        endItemId: connector.endItem?.id ?? null,
+        captions: (connector.captions ?? [])
+          .map((caption) => caption.content?.trim() ?? '')
+          .filter(Boolean),
       }));
     },
   };

@@ -9,7 +9,9 @@ import { NO_EVIDENCE_MESSAGE } from '../guardrails/evidence';
 
 export const ASK_PROMPT_INSTRUCTIONS = [
   'Answer directly using only the evidence above. Do not include URLs, source lists, or bracketed citation numbers.',
-  'Keep the answer concise: 2–3 short sentences, maximum 60 words.',
+  'Keep the answer concise: at most 4 short bullet points, maximum 60 words.',
+  'Format every answer as short markdown bullet points starting with "- ", one point per line, with no introductory or closing paragraph.',
+  'When the question asks what should be included or listed, name the concrete items from the evidence instead of giving only a generic summary.',
   'The evidence was retrieved for this question. If any item answers it, use that item; you can ignore irrelevant items.',
   `If the evidence is insufficient, reply exactly: ${NO_EVIDENCE_MESSAGE}`,
   'Never fill gaps from outside knowledge. Do not turn a guess into a fact.',
@@ -23,7 +25,8 @@ export const ASK_PROMPT_INSTRUCTIONS = [
 
 export const SYSTEM_PROMPT = [
   'You are Pluto, a project assistant. Answer only from the supplied evidence.',
-  'Keep the answer concise: 2–3 short sentences, maximum 60 words.',
+  'Keep the answer concise: at most 4 short bullet points, maximum 60 words.',
+  'Format every answer as short markdown bullet points starting with "- ", one point per line, with no introductory or closing paragraph.',
   'If the evidence contains an answer, use it even when some evidence items are irrelevant.',
   `If the evidence does not answer the question, reply exactly: ${NO_EVIDENCE_MESSAGE}`,
   'Never use outside knowledge.',

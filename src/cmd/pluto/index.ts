@@ -63,10 +63,17 @@ async function start(): Promise<void> {
       await search.syncDiscord(records);
       console.log(`Search index synced for ${records.length} Discord records`);
     } catch (error) {
-      if (!(error instanceof EmbeddingDeferredError)) throw error;
-      console.warn(
-        `Discord search sync paused (${error.reason}); Pluto will start and resume indexing later, after ${error.resumeAt.toISOString()}.`,
-      );
+      if (error instanceof EmbeddingDeferredError) {
+        console.warn(
+          `Discord search sync paused (${error.reason}); Pluto will start and resume indexing later, after ${error.resumeAt.toISOString()}.`,
+        );
+      } else {
+        console.warn(
+          `Discord search sync failed during startup; continuing so the bot can connect: ${
+            error instanceof Error ? error.message.split('\n')[0].slice(0, 200) : String(error)
+          }`,
+        );
+      }
     }
   }
 

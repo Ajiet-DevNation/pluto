@@ -12,6 +12,7 @@ import { makeRecord } from '../discord/helpers';
 class FakeSearchStore implements SearchStore {
   readonly writes: SearchChunkInput[][] = [];
   deleted: string[] = [];
+  readonly miroReconciliations: Array<{ boardId: string; activeSources: readonly { sourceId: string; chunkCount: number }[] }> = [];
 
   async upsertChunks(chunks: readonly SearchChunkInput[]): Promise<void> {
     this.writes.push(chunks.map((chunk) => ({ ...chunk })));
@@ -20,6 +21,14 @@ class FakeSearchStore implements SearchStore {
   async deleteDiscordAuthor(authorId: string): Promise<number> {
     this.deleted.push(authorId);
     return 1;
+  }
+
+  async reconcileMiroBoard(
+    boardId: string,
+    activeSources: readonly { sourceId: string; chunkCount: number }[],
+  ): Promise<number> {
+    this.miroReconciliations.push({ boardId, activeSources });
+    return 0;
   }
 }
 
@@ -73,6 +82,41 @@ test('GitHub issues are chunked and embedded', async () => {
 
   assert.equal(store.writes.length, 1);
   assert.equal(store.writes[0][0].sourceId, 'Ajiet-DevNation/pluto#9');
+});
+
+test('Miro documents use shared embeddings and reconcile obsolete chunks after indexing', async () => {
+  const store = new FakeSearchStore();
+  const embeddings = new FakeEmbeddings();
+  const indexer = new SearchIndexer(store, embeddings);
+
+  await indexer.indexMiroDocuments('board-1', [{
+    sourceId: 'board-1:item-sticky',
+    sourceUrl: 'https://miro.com/app/board/board-1/',
+    content: 'Board: DevNation\nDecision: keep one RAG pipeline.',
+  }]);
+
+  assert.equal(store.writes.length, 1);
+  assert.equal(store.writes[0][0].sourceType, 'miro');
+  assert.equal(store.writes[0][0].sourceId, 'board-1:item-sticky');
+  assert.equal(store.writes[0][0].embedding?.length, 768);
+  assert.equal(store.miroReconciliations.length, 1);
+  assert.deepEqual(store.miroReconciliations[0], {
+    boardId: 'board-1',
+    activeSources: [{ sourceId: 'board-1:item-sticky', chunkCount: 1 }],
+  });
+});
+
+test('Miro indexer rejects a source id that is not within the requested board', async () => {
+  const indexer = new SearchIndexer(new FakeSearchStore(), new FakeEmbeddings());
+
+  await assert.rejects(
+    () => indexer.indexMiroDocuments('board-1', [{
+      sourceId: 'board-2:item-sticky',
+      sourceUrl: 'https://miro.com/app/board/board-2/',
+      content: 'Not this board.',
+    }]),
+    /outside board board-1/,
+  );
 });
 
 test('the composite store writes both the JSON store and the search index', async () => {

@@ -6,13 +6,14 @@
  * silently produce a zero vector.
  */
 
-import type { EmbeddingClient } from './types';
+import type { AnswerGenerator, EmbeddingClient } from './types';
 import { fetchWithRetry } from '../http/retry';
 import { EmbeddingQuotaExceededError, nextUtcDay } from './embedding-errors';
 
 export const EMBEDDING_MODEL = '@cf/baai/bge-base-en-v1.5';
 export const EMBEDDING_DIMENSIONS = 768;
 export const CLOUDFLARE_AI_BASE = 'https://api.cloudflare.com/client/v4/accounts';
+export const DEFAULT_CLOUDFLARE_ANSWER_MODEL = '@cf/meta/llama-4-scout-17b-16e-instruct';
 
 export class CloudflareAIError extends Error {
   constructor(message: string) {
@@ -54,6 +55,91 @@ async function readJson(response: Response): Promise<unknown> {
     throw new CloudflareAIError(
       `Cloudflare AI returned non-JSON (${response.status}): ${body.slice(0, 200)}`,
     );
+  }
+}
+
+export interface CloudflareAnswerOptions extends CloudflareClientOptions {
+  model?: string;
+  timeoutMs?: number;
+  maxTokens?: number;
+}
+
+export class CloudflareAnswerGenerator implements AnswerGenerator {
+  private readonly fetchImpl: typeof fetch;
+
+  private readonly credentials: CloudflareCredentials;
+
+  private readonly model: string;
+
+  private readonly timeoutMs: number;
+
+  private readonly maxTokens: number;
+
+  constructor(options: CloudflareAnswerOptions) {
+    this.credentials = requireCredentials(options);
+    this.fetchImpl = options.fetchImpl ?? fetch;
+    this.model = options.model?.trim() || DEFAULT_CLOUDFLARE_ANSWER_MODEL;
+    this.timeoutMs = options.timeoutMs ?? 20_000;
+    this.maxTokens = options.maxTokens ?? 120;
+  }
+
+  async generate(prompt: string): Promise<string> {
+    if (!prompt.trim()) {
+      throw new CloudflareAIError('Cannot generate an answer from an empty prompt');
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), Math.max(1, this.timeoutMs));
+    let response: Response;
+    try {
+      response = await fetchWithRetry(
+        this.fetchImpl,
+        endpoint(this.credentials.accountId, this.model),
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${this.credentials.token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            messages: [{ role: 'user', content: prompt }],
+            max_tokens: this.maxTokens,
+            temperature: 0,
+          }),
+          signal: controller.signal,
+        },
+        { maxAttempts: 2 },
+      );
+    } catch (error) {
+      if ((error as { name?: string }).name === 'AbortError') {
+        throw new CloudflareAIError(`Cloudflare answer generation timed out after ${this.timeoutMs}ms`);
+      }
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+
+    const payload = await readJson(response);
+    if (!response.ok) {
+      throw new CloudflareAIError(
+        `Cloudflare answer request failed (${response.status}): ${JSON.stringify(payload).slice(0, 200)}`,
+      );
+    }
+
+    const result = (payload as { result?: unknown }).result;
+    const choices = (result as {
+      choices?: Array<{ message?: { content?: unknown } }>;
+    } | undefined)?.choices;
+    const choiceContent = choices?.[0]?.message?.content;
+    const text = typeof choiceContent === 'string'
+      ? choiceContent
+      : typeof (result as { response?: unknown } | undefined)?.response === 'string'
+        ? String((result as { response: string }).response)
+        : '';
+    if (!text.trim()) {
+      throw new CloudflareAIError('Cloudflare answer response did not contain an answer');
+    }
+    return text.trim();
   }
 }
 
